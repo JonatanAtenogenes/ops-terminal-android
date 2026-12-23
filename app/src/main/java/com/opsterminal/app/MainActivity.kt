@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
+import com.opsterminal.app.ui.projects.ProjectsRoute
 import com.opsterminal.app.ui.theme.OpsTerminalTheme
-import com.opsterminal.app.ui.theme.ThemeSample
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             OpsTerminalTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ThemeSample(modifier = Modifier.padding(innerPadding))
+                    ProjectsRoute(modifier = Modifier.padding(innerPadding))
                 }
             }
         }
