@@ -1,5 +1,6 @@
 package com.opsterminal.app.data.remote
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -8,6 +9,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
@@ -16,12 +18,19 @@ import java.util.concurrent.TimeUnit
 @Serializable
 data class CheckInRequest(val note: String? = null)
 
+// No default value: null must be sent, it clears the text
+@Serializable
+data class NextStepRequest(@SerialName("next_step") val nextStep: String?)
+
 interface OpsApi {
     @GET("projects/overview")
     suspend fun getOverview(): List<ProjectOverviewDto>
 
     @POST("projects/{id}/check-ins")
     suspend fun checkIn(@Path("id") projectId: String, @Body request: CheckInRequest)
+
+    @PATCH("projects/{id}/next-step")
+    suspend fun setNextStep(@Path("id") projectId: String, @Body request: NextStepRequest)
 }
 
 fun createOpsApi(baseUrl: String, apiKey: String): OpsApi {

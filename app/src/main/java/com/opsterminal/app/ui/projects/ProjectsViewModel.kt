@@ -19,6 +19,10 @@ class ProjectsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<ProjectsUiState>(ProjectsUiState.Loading)
     val uiState: StateFlow<ProjectsUiState> = _uiState.asStateFlow()
 
+    // null = the form is closed
+    private val _form = MutableStateFlow<CheckInFormState?>(null)
+    val form: StateFlow<CheckInFormState?> = _form.asStateFlow()
+
     init {
         load()
     }
@@ -40,20 +44,7 @@ class ProjectsViewModel @Inject constructor(
     fun refresh() {
         val current = _uiState.value as? ProjectsUiState.Loaded ?: return
         if (current.checkingInId != null) return
-
-        viewModelScope.launch {
-            val projects = try {
-                repository.getOverview()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return@launch // the list on screen is still useful
-            }
-            // If a check-in started meanwhile, its own reload is newer than this one
-            if (_uiState.value === current) {
-                _uiState.value = ProjectsUiState.Loaded(projects)
-            }
-        }
+        viewModelScope.launch { reload(current, message = null) }
     }
 
     fun checkIn(projectId: String) {
@@ -76,6 +67,61 @@ class ProjectsViewModel @Inject constructor(
                 // Keep the list on screen; retrying is safe, the API stores one check-in per day
                 current.copy(message = ProjectsMessage.CheckInFailed(project.name))
             }
+        }
+    }
+
+    fun openForm(projectId: String) {
+        val current = _uiState.value as? ProjectsUiState.Loaded ?: return
+        if (current.checkingInId != null) return
+        _form.value = current.projects.find { it.id == projectId }?.let { CheckInFormState(it) }
+    }
+
+    fun closeForm() {
+        if (_form.value?.isSaving != true) _form.value = null
+    }
+
+    fun saveForm(note: String, nextStep: String, logCheckIn: Boolean) {
+        val form = _form.value ?: return
+        if (form.isSaving) return
+        val project = form.project
+        val newNextStep = nextStep.trim().ifEmpty { null }
+
+        _form.value = form.copy(isSaving = true, hasFailed = false)
+        viewModelScope.launch {
+            try {
+                if (logCheckIn) repository.checkIn(project.id, note.trim().ifEmpty { null })
+                if (newNextStep != project.nextStep) repository.setNextStep(project.id, newNextStep)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The form stays open with the text; saving again is safe
+                _form.value = form.copy(hasFailed = true)
+                return@launch
+            }
+
+            _form.value = null
+            val message =
+                if (logCheckIn) ProjectsMessage.CheckInLogged(project.name)
+                else ProjectsMessage.NextStepSaved(project.name)
+            val current = _uiState.value as? ProjectsUiState.Loaded ?: return@launch
+            val shown = current.copy(message = message)
+            _uiState.value = shown
+            reload(shown, message)
+        }
+    }
+
+    // A failed reload is ignored: the list on screen is still useful
+    private suspend fun reload(shown: ProjectsUiState.Loaded, message: ProjectsMessage?) {
+        val projects = try {
+            repository.getOverview()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return
+        }
+        // If something changed meanwhile, such as a check-in, its own reload is newer
+        if (_uiState.value == shown) {
+            _uiState.value = ProjectsUiState.Loaded(projects, message = message)
         }
     }
 }

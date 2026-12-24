@@ -5,14 +5,16 @@ import com.opsterminal.app.domain.ProjectsRepository
 import kotlinx.coroutines.delay
 import java.io.IOException
 import java.time.LocalDate
-import javax.inject.Inject
-import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 
 // In-memory stand-in for the API, used by the ViewModel tests
 class FakeProjectsRepository : ProjectsRepository {
 
     // Set to true to see the error states
     var failing = false
+
+    // Notes saved by check-ins, by project id
+    val notes = mutableMapOf<String, String>()
 
     private val today = LocalDate.now()
 
@@ -52,8 +54,9 @@ class FakeProjectsRepository : ProjectsRepository {
         return projects.sortedWith(compareBy(nullsFirst()) { it.lastCheckIn })
     }
 
-    override suspend fun checkIn(projectId: String) {
+    override suspend fun checkIn(projectId: String, note: String?) {
         simulateNetwork()
+        if (note != null) notes[projectId] = note
         projects = projects.map { project ->
             if (project.id != projectId || project.checkedInToday) {
                 project
@@ -67,8 +70,13 @@ class FakeProjectsRepository : ProjectsRepository {
         }
     }
 
+    override suspend fun setNextStep(projectId: String, nextStep: String?) {
+        simulateNetwork()
+        projects = projects.map { if (it.id == projectId) it.copy(nextStep = nextStep) else it }
+    }
+
     private suspend fun simulateNetwork() {
-        delay(600)
+        delay(600.milliseconds)
         if (failing) throw IOException("Simulated network failure")
     }
 }

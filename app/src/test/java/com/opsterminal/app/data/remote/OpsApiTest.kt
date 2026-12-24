@@ -53,6 +53,27 @@ class OpsApiTest {
     }
 
     @Test
+    fun `a check-in with a note sends it`() {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":"c1"}"""))
+
+        runBlocking { api.checkIn("p1", CheckInRequest("First sync works")) }
+
+        assertEquals("""{"note":"First sync works"}""", server.takeRequest().body.readUtf8())
+    }
+
+    @Test
+    fun `clearing the next step sends an explicit null`() {
+        server.enqueue(MockResponse().setBody("""{"id":"p1"}"""))
+
+        runBlocking { api.setNextStep("p1", NextStepRequest(null)) }
+
+        val request = server.takeRequest()
+        assertEquals("PATCH", request.method)
+        assertEquals("/projects/p1/next-step", request.path)
+        assertEquals("""{"next_step":null}""", request.body.readUtf8())
+    }
+
+    @Test
     fun `maps the overview to the domain model`() {
         server.enqueue(MockResponse().setBody(OVERVIEW))
 
