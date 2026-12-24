@@ -61,7 +61,9 @@ fun ProjectsTerminal(
     ) {
         Header(today, onToggleStyle)
         when (state) {
-            ProjectsUiState.Loading -> CommandLine("> load projects")
+            ProjectsUiState.Loading -> CommandLine(
+                if (rememberIsLoadingSlow()) "WAKING UP SERVER, UP TO A MINUTE" else "> load projects",
+            )
 
             ProjectsUiState.Error -> {
                 CommandLine("ERROR: could not load projects.")

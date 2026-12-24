@@ -2,8 +2,12 @@ package com.opsterminal.app.ui.projects
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opsterminal.app.ui.theme.OpsStyle
 import java.time.LocalDate
@@ -16,7 +20,14 @@ fun ProjectsRoute(
     viewModel: ProjectsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val today = LocalDate.now()
+    var today by remember { mutableStateOf(LocalDate.now()) }
+
+    // The app may come back on a different day than the one it was left on
+    LifecycleResumeEffect(viewModel) {
+        today = LocalDate.now()
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
 
     when (style) {
         OpsStyle.Clean -> ProjectsClean(

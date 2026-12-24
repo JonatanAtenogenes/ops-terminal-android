@@ -63,7 +63,9 @@ fun ProjectsClean(
     ) {
         Header(today, onToggleStyle)
         when (state) {
-            ProjectsUiState.Loading -> StatusLine("> Loading projects...")
+            ProjectsUiState.Loading -> StatusLine(
+                if (rememberIsLoadingSlow()) "> Waking up the server, up to a minute..." else "> Loading projects...",
+            )
 
             ProjectsUiState.Error -> {
                 StatusLine("> Could not load projects.")

@@ -41,6 +41,18 @@ class OpsApiTest {
     }
 
     @Test
+    fun `a check-in without a note sends an empty object`() {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":"c1"}"""))
+
+        runBlocking { api.checkIn("p1", CheckInRequest()) }
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/projects/p1/check-ins", request.path)
+        assertEquals("{}", request.body.readUtf8())
+    }
+
+    @Test
     fun `maps the overview to the domain model`() {
         server.enqueue(MockResponse().setBody(OVERVIEW))
 
