@@ -1,6 +1,7 @@
 package com.opsterminal.app.data
 
 import com.opsterminal.app.data.remote.CheckInRequest
+import com.opsterminal.app.data.remote.NextStepRequest
 import com.opsterminal.app.data.remote.OpsApi
 import com.opsterminal.app.data.remote.toDomain
 import com.opsterminal.app.domain.ProjectOverview
@@ -14,6 +15,9 @@ class ApiProjectsRepository @Inject constructor(
     override suspend fun getOverview(): List<ProjectOverview> =
         api.getOverview().map { it.toDomain() }
 
-    override suspend fun checkIn(projectId: String) =
-        api.checkIn(projectId, CheckInRequest())
+    override suspend fun checkIn(projectId: String, note: String?) =
+        api.checkIn(projectId, CheckInRequest(note))
+
+    override suspend fun setNextStep(projectId: String, nextStep: String?) =
+        api.setNextStep(projectId, NextStepRequest(nextStep))
 }

@@ -15,4 +15,12 @@ sealed interface ProjectsUiState {
 sealed interface ProjectsMessage {
     data class CheckInLogged(val projectName: String) : ProjectsMessage
     data class CheckInFailed(val projectName: String) : ProjectsMessage
+    data class NextStepSaved(val projectName: String) : ProjectsMessage
 }
+
+/** The check-in form, open for one project. The typed text lives in the screen. */
+data class CheckInFormState(
+    val project: ProjectOverview,
+    val isSaving: Boolean = false,
+    val hasFailed: Boolean = false,
+)

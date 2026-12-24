@@ -1,5 +1,6 @@
 package com.opsterminal.app.ui.projects
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +51,7 @@ fun ProjectsTerminal(
     state: ProjectsUiState,
     today: LocalDate,
     onCheckIn: (String) -> Unit,
+    onOpen: (String) -> Unit,
     onRetry: () -> Unit,
     onToggleStyle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -74,7 +77,7 @@ fun ProjectsTerminal(
                 if (state.projects.isEmpty()) {
                     CommandLine("NO ACTIVE PROJECTS")
                 } else {
-                    LoadedContent(state, today, onCheckIn, Modifier.weight(1f))
+                    LoadedContent(state, today, onCheckIn, onOpen, Modifier.weight(1f))
                 }
         }
     }
@@ -111,6 +114,7 @@ private fun LoadedContent(
     state: ProjectsUiState.Loaded,
     today: LocalDate,
     onCheckIn: (String) -> Unit,
+    onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Local to this screen: the Clean style has no selection
@@ -153,6 +157,20 @@ private fun LoadedContent(
                 onCheckIn(selected.id)
             },
         )
+        OutlinedButton(
+            onClick = {
+                selectedId = selected.id
+                onOpen(selected.id)
+            },
+            enabled = state.checkingInId == null,
+            shape = OpsTheme.shapes.button,
+            border = BorderStroke(1.dp, OpsTheme.colors.line),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 50.dp),
+        ) {
+            Text("Note", style = OpsTheme.typography.body)
+        }
     }
 }
 
@@ -283,6 +301,9 @@ private fun commandText(message: ProjectsMessage?, selected: ProjectOverview): S
     message is ProjectsMessage.CheckInFailed && message.projectName == selected.name ->
         "ERROR: check-in failed for \"${selected.name}\". Try again."
 
+    message is ProjectsMessage.NextStepSaved && message.projectName == selected.name ->
+        "Left off at saved for \"${selected.name}\"."
+
     else -> "> log \"${selected.name}\""
 }
 
@@ -290,7 +311,14 @@ private fun commandText(message: ProjectsMessage?, selected: ProjectOverview): S
 private fun PreviewScreen(state: ProjectsUiState) {
     OpsTerminalTheme(OpsStyle.Terminal) {
         Surface {
-            ProjectsTerminal(state, PreviewToday, onCheckIn = {}, onRetry = {}, onToggleStyle = {})
+            ProjectsTerminal(
+                state = state,
+                today = PreviewToday,
+                onCheckIn = {},
+                onOpen = {},
+                onRetry = {},
+                onToggleStyle = {},
+            )
         }
     }
 }

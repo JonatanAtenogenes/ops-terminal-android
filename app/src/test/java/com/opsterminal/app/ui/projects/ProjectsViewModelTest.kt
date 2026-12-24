@@ -11,6 +11,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -27,6 +29,8 @@ class ProjectsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun ProjectsViewModel.loaded() = uiState.value as ProjectsUiState.Loaded
+
+    private fun ProjectsViewModel.project(id: String) = loaded().projects.first { it.id == id }
 
     @Test
     fun `shows the most neglected project first`() = runTest {
@@ -117,5 +121,52 @@ class ProjectsViewModelTest {
         advanceTimeBy(700)
 
         assertEquals("2", viewModel.loaded().checkingInId)
+    }
+
+    @Test
+    fun `saving the form logs the note and the next step`() = runTest {
+        val viewModel = ProjectsViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.openForm("2")
+        viewModel.saveForm(note = " First sync works ", nextStep = "Conflict screen", logCheckIn = true)
+        advanceUntilIdle()
+
+        assertNull(viewModel.form.value)
+        assertEquals("First sync works", repository.notes["2"])
+        assertTrue(viewModel.project("2").checkedInToday)
+        assertEquals("Conflict screen", viewModel.project("2").nextStep)
+        assertEquals(ProjectsMessage.CheckInLogged("Financial Help"), viewModel.loaded().message)
+    }
+
+    @Test
+    fun `saving only the next step does not log a check-in`() = runTest {
+        val viewModel = ProjectsViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.openForm("2")
+        // Blank text clears the next step
+        viewModel.saveForm(note = "", nextStep = "  ", logCheckIn = false)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.project("2").checkedInToday)
+        assertNull(viewModel.project("2").nextStep)
+        assertEquals(ProjectsMessage.NextStepSaved("Financial Help"), viewModel.loaded().message)
+    }
+
+    @Test
+    fun `a failed save keeps the form open`() = runTest {
+        val viewModel = ProjectsViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.openForm("2")
+        repository.failing = true
+        viewModel.saveForm(note = "First sync works", nextStep = "Conflict screen", logCheckIn = true)
+        advanceUntilIdle()
+
+        val form = viewModel.form.value
+        assertEquals("2", form?.project?.id)
+        assertEquals(true, form?.hasFailed)
+        assertEquals(false, form?.isSaving)
     }
 }

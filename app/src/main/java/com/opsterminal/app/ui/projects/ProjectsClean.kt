@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -51,6 +52,7 @@ fun ProjectsClean(
     state: ProjectsUiState,
     today: LocalDate,
     onCheckIn: (String) -> Unit,
+    onOpen: (String) -> Unit,
     onRetry: () -> Unit,
     onToggleStyle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -74,7 +76,7 @@ fun ProjectsClean(
 
             is ProjectsUiState.Loaded -> {
                 if (state.projects.isNotEmpty()) {
-                    ProjectList(state, today, onCheckIn, Modifier.weight(1f))
+                    ProjectList(state, today, onCheckIn, onOpen, Modifier.weight(1f))
                 }
                 StatusLine(statusText(state))
             }
@@ -104,6 +106,7 @@ private fun ProjectList(
     state: ProjectsUiState.Loaded,
     today: LocalDate,
     onCheckIn: (String) -> Unit,
+    onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -115,6 +118,7 @@ private fun ProjectList(
                 today = today,
                 isCheckingIn = state.checkingInId == project.id,
                 onCheckIn = { onCheckIn(project.id) },
+                onOpen = { onOpen(project.id) },
             )
         }
         items(state.projects.drop(1), key = { it.id }) { project ->
@@ -122,6 +126,7 @@ private fun ProjectList(
                 project = project,
                 isCheckingIn = state.checkingInId == project.id,
                 onCheckIn = { onCheckIn(project.id) },
+                onOpen = { onOpen(project.id) },
                 modifier = Modifier.animateItem(),
             )
         }
@@ -134,6 +139,7 @@ private fun FeaturedCard(
     today: LocalDate,
     isCheckingIn: Boolean,
     onCheckIn: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
@@ -141,7 +147,10 @@ private fun FeaturedCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.accent, OpsTheme.shapes.card)
+            // Clipped first, so the touch ripple follows the rounded corners
+            .clip(OpsTheme.shapes.card)
+            .background(colors.accent)
+            .clickable(onClickLabel = "Add a note", onClick = onOpen)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -200,6 +209,7 @@ private fun ProjectRow(
     project: ProjectOverview,
     isCheckingIn: Boolean,
     onCheckIn: () -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpsTheme.colors
@@ -208,7 +218,9 @@ private fun ProjectRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.panel, OpsTheme.shapes.card)
+            .clip(OpsTheme.shapes.card)
+            .background(colors.panel)
+            .clickable(onClickLabel = "Add a note", onClick = onOpen)
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -341,6 +353,7 @@ private fun StatusLine(text: String) {
 private fun statusText(state: ProjectsUiState.Loaded): String = when (val message = state.message) {
     is ProjectsMessage.CheckInLogged -> "> Check-in logged for \"${message.projectName}\"."
     is ProjectsMessage.CheckInFailed -> "> Check-in failed for \"${message.projectName}\". Try again."
+    is ProjectsMessage.NextStepSaved -> "> Left off at saved for \"${message.projectName}\"."
     null -> if (state.projects.isEmpty()) "> No active projects." else "> ${state.projects.size} active"
 }
 
@@ -361,7 +374,16 @@ internal val PreviewProjects = listOf(
 @Composable
 private fun PreviewScreen(state: ProjectsUiState) {
     OpsTerminalTheme {
-        Surface { ProjectsClean(state, PreviewToday, onCheckIn = {}, onRetry = {}, onToggleStyle = {}) }
+        Surface {
+            ProjectsClean(
+                state = state,
+                today = PreviewToday,
+                onCheckIn = {},
+                onOpen = {},
+                onRetry = {},
+                onToggleStyle = {},
+            )
+        }
     }
 }
 
