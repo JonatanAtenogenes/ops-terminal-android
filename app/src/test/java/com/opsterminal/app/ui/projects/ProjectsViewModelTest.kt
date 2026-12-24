@@ -4,6 +4,7 @@ import com.opsterminal.app.data.FakeProjectsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -78,5 +79,43 @@ class ProjectsViewModelTest {
 
         assertEquals(before, viewModel.loaded().projects)
         assertEquals(ProjectsMessage.CheckInFailed("Financial Help"), viewModel.loaded().message)
+    }
+
+    @Test
+    fun `a refresh shows changes made outside the screen`() = runTest {
+        val viewModel = ProjectsViewModel(repository)
+        advanceUntilIdle()
+
+        repository.checkIn("2")
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals("Financial Help", viewModel.loaded().projects.last().name)
+    }
+
+    @Test
+    fun `a failed refresh keeps the list on screen`() = runTest {
+        val viewModel = ProjectsViewModel(repository)
+        advanceUntilIdle()
+        val before = viewModel.uiState.value
+
+        repository.failing = true
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        assertEquals(before, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a refresh does not overwrite a check-in in progress`() = runTest {
+        val viewModel = ProjectsViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.refresh()
+        viewModel.checkIn("2")
+        // The refresh has finished by now, the check-in has not
+        advanceTimeBy(700)
+
+        assertEquals("2", viewModel.loaded().checkingInId)
     }
 }

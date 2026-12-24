@@ -1,16 +1,27 @@
 package com.opsterminal.app.data.remote
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
+
+// The API requires a JSON body even when there is no note
+@Serializable
+data class CheckInRequest(val note: String? = null)
 
 interface OpsApi {
     @GET("projects/overview")
     suspend fun getOverview(): List<ProjectOverviewDto>
+
+    @POST("projects/{id}/check-ins")
+    suspend fun checkIn(@Path("id") projectId: String, @Body request: CheckInRequest)
 }
 
 fun createOpsApi(baseUrl: String, apiKey: String): OpsApi {

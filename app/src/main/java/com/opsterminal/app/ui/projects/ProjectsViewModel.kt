@@ -36,6 +36,26 @@ class ProjectsViewModel @Inject constructor(
         }
     }
 
+    /** Updates the list in the background, keeping the current one on screen. */
+    fun refresh() {
+        val current = _uiState.value as? ProjectsUiState.Loaded ?: return
+        if (current.checkingInId != null) return
+
+        viewModelScope.launch {
+            val projects = try {
+                repository.getOverview()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch // the list on screen is still useful
+            }
+            // If a check-in started meanwhile, its own reload is newer than this one
+            if (_uiState.value === current) {
+                _uiState.value = ProjectsUiState.Loaded(projects)
+            }
+        }
+    }
+
     fun checkIn(projectId: String) {
         val current = _uiState.value as? ProjectsUiState.Loaded ?: return
         val project = current.projects.find { it.id == projectId } ?: return

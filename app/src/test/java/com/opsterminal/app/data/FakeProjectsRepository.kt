@@ -8,9 +8,8 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
-// Temporary: stands in for the API until GET /projects/overview exists
-@Singleton
-class FakeProjectsRepository @Inject constructor() : ProjectsRepository {
+// In-memory stand-in for the API, used by the ViewModel tests
+class FakeProjectsRepository : ProjectsRepository {
 
     // Set to true to see the error states
     var failing = false
