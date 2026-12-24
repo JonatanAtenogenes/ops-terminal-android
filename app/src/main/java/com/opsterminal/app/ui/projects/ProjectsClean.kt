@@ -3,6 +3,7 @@ package com.opsterminal.app.ui.projects
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,11 +45,6 @@ import com.opsterminal.app.domain.ProjectOverview
 import com.opsterminal.app.ui.theme.OpsTerminalTheme
 import com.opsterminal.app.ui.theme.OpsTheme
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
-import java.util.Locale
-
-private val HeaderDate = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
 @Composable
 fun ProjectsClean(
@@ -56,6 +52,7 @@ fun ProjectsClean(
     today: LocalDate,
     onCheckIn: (String) -> Unit,
     onRetry: () -> Unit,
+    onToggleStyle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -64,7 +61,7 @@ fun ProjectsClean(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Header(today)
+        Header(today, onToggleStyle)
         when (state) {
             ProjectsUiState.Loading -> StatusLine("> Loading projects...")
 
@@ -84,13 +81,18 @@ fun ProjectsClean(
 }
 
 @Composable
-private fun Header(today: LocalDate) {
+private fun Header(today: LocalDate, onToggleStyle: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("> ops_terminal", style = OpsTheme.typography.title, color = OpsTheme.colors.text)
+        Text(
+            text = "> ops_terminal",
+            style = OpsTheme.typography.title,
+            color = OpsTheme.colors.text,
+            modifier = Modifier.clickable(onClickLabel = "Switch style", onClick = onToggleStyle),
+        )
         Text(today.format(HeaderDate), style = OpsTheme.typography.body, color = OpsTheme.colors.textDim)
     }
 }
@@ -340,18 +342,9 @@ private fun statusText(state: ProjectsUiState.Loaded): String = when (val messag
     null -> if (state.projects.isEmpty()) "> No active projects." else "> ${state.projects.size} active"
 }
 
-private fun coldLabel(lastCheckIn: LocalDate?, today: LocalDate): String {
-    if (lastCheckIn == null) return "never started"
-    return when (val days = ChronoUnit.DAYS.between(lastCheckIn, today)) {
-        0L -> "today"
-        1L -> "1 day cold"
-        else -> "$days days cold"
-    }
-}
+internal val PreviewToday = LocalDate.of(2026, 12, 22)
 
-private val PreviewToday = LocalDate.of(2026, 12, 22)
-
-private val PreviewProjects = listOf(
+internal val PreviewProjects = listOf(
     ProjectOverview("1", "EPUB reader", 0, 0, null, List(7) { false }, null),
     ProjectOverview(
         "2", "A project with a very long name", 60, 0,
@@ -366,7 +359,7 @@ private val PreviewProjects = listOf(
 @Composable
 private fun PreviewScreen(state: ProjectsUiState) {
     OpsTerminalTheme {
-        Surface { ProjectsClean(state, PreviewToday, onCheckIn = {}, onRetry = {}) }
+        Surface { ProjectsClean(state, PreviewToday, onCheckIn = {}, onRetry = {}, onToggleStyle = {}) }
     }
 }
 
