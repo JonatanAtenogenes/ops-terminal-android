@@ -9,8 +9,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.opsterminal.app.ui.projects.ProjectsRoute
+import com.opsterminal.app.ui.theme.OpsStyle
 import com.opsterminal.app.ui.theme.OpsTerminalTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -24,9 +29,18 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         setContent {
-            OpsTerminalTheme {
+            // Survives rotation, not an app restart; saved for real when settings exist
+            var style by rememberSaveable { mutableStateOf(OpsStyle.Clean) }
+
+            OpsTerminalTheme(style) {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ProjectsRoute(modifier = Modifier.padding(innerPadding))
+                    ProjectsRoute(
+                        style = style,
+                        onToggleStyle = {
+                            style = if (style == OpsStyle.Clean) OpsStyle.Terminal else OpsStyle.Clean
+                        },
+                        modifier = Modifier.padding(innerPadding),
+                    )
                 }
             }
         }
