@@ -169,7 +169,7 @@ private fun LoadedContent(
                 .fillMaxWidth()
                 .heightIn(min = 50.dp),
         ) {
-            Text("Note", style = OpsTheme.typography.body)
+            Text("Open project", style = OpsTheme.typography.body)
         }
     }
 }

@@ -61,7 +61,7 @@ fun CheckInScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = "< Projects",
+            text = "< Back",
             style = type.body,
             color = colors.textDim,
             modifier = Modifier

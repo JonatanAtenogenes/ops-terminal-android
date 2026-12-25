@@ -150,7 +150,7 @@ private fun FeaturedCard(
             // Clipped first, so the touch ripple follows the rounded corners
             .clip(OpsTheme.shapes.card)
             .background(colors.accent)
-            .clickable(onClickLabel = "Add a note", onClick = onOpen)
+            .clickable(onClickLabel = "Open project", onClick = onOpen)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -220,7 +220,7 @@ private fun ProjectRow(
             .fillMaxWidth()
             .clip(OpsTheme.shapes.card)
             .background(colors.panel)
-            .clickable(onClickLabel = "Add a note", onClick = onOpen)
+            .clickable(onClickLabel = "Open project", onClick = onOpen)
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,

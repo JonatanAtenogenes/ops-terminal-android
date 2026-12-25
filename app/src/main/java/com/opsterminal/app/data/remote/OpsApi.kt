@@ -26,11 +26,20 @@ interface OpsApi {
     @GET("projects/overview")
     suspend fun getOverview(): List<ProjectOverviewDto>
 
+    @GET("projects/{id}/status")
+    suspend fun getStatus(@Path("id") projectId: String): ProjectStatusDto
+
+    @GET("projects/{id}/tasks")
+    suspend fun getTasks(@Path("id") projectId: String): List<TaskDto>
+
     @POST("projects/{id}/check-ins")
     suspend fun checkIn(@Path("id") projectId: String, @Body request: CheckInRequest)
 
     @PATCH("projects/{id}/next-step")
     suspend fun setNextStep(@Path("id") projectId: String, @Body request: NextStepRequest)
+
+    @POST("tasks/{id}/complete")
+    suspend fun completeTask(@Path("id") taskId: String)
 }
 
 fun createOpsApi(baseUrl: String, apiKey: String): OpsApi {
