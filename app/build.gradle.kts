@@ -13,6 +13,7 @@ val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+val keystorePath: String? = localProperties.getProperty("OPS_KEYSTORE_FILE")
 
 android {
     namespace = "com.opsterminal.app"
@@ -24,8 +25,9 @@ android {
         applicationId = "com.opsterminal.app"
         minSdk = 26
         targetSdk = 37
+        // Increase on every release: Android refuses to install a lower one over it
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -34,11 +36,28 @@ android {
         buildConfigField("String", "OPS_API_KEY", "\"${localProperties.getProperty("OPS_API_KEY", "")}\"")
     }
 
+    signingConfigs {
+        // Missing in CI, where release builds are not signed
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = localProperties.getProperty("OPS_KEYSTORE_PASSWORD")
+                keyAlias = localProperties.getProperty("OPS_KEY_ALIAS")
+                // keytool creates PKCS12 stores, which use one password for both
+                keyPassword = localProperties.getProperty("OPS_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Lets the development build live next to the installed release
+            applicationIdSuffix = ".debug"
+        }
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }
