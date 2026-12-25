@@ -1,11 +1,15 @@
 package com.opsterminal.app.data
 
+import com.opsterminal.app.data.remote.ApiException
 import com.opsterminal.app.data.remote.CheckInRequest
 import com.opsterminal.app.data.remote.NextStepRequest
 import com.opsterminal.app.data.remote.OpsApi
 import com.opsterminal.app.data.remote.toDomain
+import com.opsterminal.app.domain.ProjectDetail
 import com.opsterminal.app.domain.ProjectOverview
 import com.opsterminal.app.domain.ProjectsRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
 
 class ApiProjectsRepository @Inject constructor(
@@ -15,9 +19,25 @@ class ApiProjectsRepository @Inject constructor(
     override suspend fun getOverview(): List<ProjectOverview> =
         api.getOverview().map { it.toDomain() }
 
+    override suspend fun getDetail(projectId: String): ProjectDetail = coroutineScope {
+        // Both requests run at the same time
+        val status = async { api.getStatus(projectId) }
+        val tasks = async { api.getTasks(projectId) }
+        status.await().toDomain(tasks.await())
+    }
+
     override suspend fun checkIn(projectId: String, note: String?) =
         api.checkIn(projectId, CheckInRequest(note))
 
     override suspend fun setNextStep(projectId: String, nextStep: String?) =
         api.setNextStep(projectId, NextStepRequest(nextStep))
+
+    override suspend fun completeTask(taskId: String) {
+        try {
+            api.completeTask(taskId)
+        } catch (e: ApiException) {
+            // A retry after a lost response finds the task already done, which is the goal
+            if (e.code != "TASK_ALREADY_DONE") throw e
+        }
+    }
 }

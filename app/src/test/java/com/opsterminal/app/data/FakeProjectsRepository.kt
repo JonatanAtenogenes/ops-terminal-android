@@ -1,11 +1,13 @@
 package com.opsterminal.app.data
 
+import com.opsterminal.app.domain.ProjectDetail
 import com.opsterminal.app.domain.ProjectOverview
 import com.opsterminal.app.domain.ProjectsRepository
+import com.opsterminal.app.domain.Task
+import com.opsterminal.app.domain.TaskStatus
 import kotlinx.coroutines.delay
 import java.io.IOException
 import java.time.LocalDate
-import kotlin.time.Duration.Companion.milliseconds
 
 // In-memory stand-in for the API, used by the ViewModel tests
 class FakeProjectsRepository : ProjectsRepository {
@@ -48,15 +50,52 @@ class FakeProjectsRepository : ProjectsRepository {
         ),
     )
 
+    // Every task belongs to project "2"
+    private var tasks = listOf(
+        Task("t1", "Firestore to Room sync", TaskStatus.Todo, "high", null),
+        Task("t2", "Conflict screen", TaskStatus.Todo, "medium", null),
+    )
+
     override suspend fun getOverview(): List<ProjectOverview> {
         simulateNetwork()
         // Never worked on first, then the oldest check-in
         return projects.sortedWith(compareBy(nullsFirst()) { it.lastCheckIn })
     }
 
+    override suspend fun getDetail(projectId: String): ProjectDetail {
+        simulateNetwork()
+        val project = projects.first { it.id == projectId }
+        val projectTasks = if (projectId == "2") tasks else emptyList()
+        val completed = projectTasks.count { it.status == TaskStatus.Done }
+        return ProjectDetail(
+            nextStep = project.nextStep,
+            percentage = project.percentage,
+            completed = completed,
+            pending = projectTasks.size - completed,
+            currentStreak = project.currentStreak,
+            longestStreak = project.currentStreak,
+            tasks = projectTasks,
+        )
+    }
+
     override suspend fun checkIn(projectId: String, note: String?) {
         simulateNetwork()
         if (note != null) notes[projectId] = note
+        logToday(projectId)
+    }
+
+    override suspend fun setNextStep(projectId: String, nextStep: String?) {
+        simulateNetwork()
+        projects = projects.map { if (it.id == projectId) it.copy(nextStep = nextStep) else it }
+    }
+
+    override suspend fun completeTask(taskId: String) {
+        simulateNetwork()
+        tasks = tasks.map { if (it.id == taskId) it.copy(status = TaskStatus.Done) else it }
+        logToday("2")
+    }
+
+    private fun logToday(projectId: String) {
         projects = projects.map { project ->
             if (project.id != projectId || project.checkedInToday) {
                 project
@@ -70,13 +109,8 @@ class FakeProjectsRepository : ProjectsRepository {
         }
     }
 
-    override suspend fun setNextStep(projectId: String, nextStep: String?) {
-        simulateNetwork()
-        projects = projects.map { if (it.id == projectId) it.copy(nextStep = nextStep) else it }
-    }
-
     private suspend fun simulateNetwork() {
-        delay(600.milliseconds)
+        delay(600)
         if (failing) throw IOException("Simulated network failure")
     }
 }
