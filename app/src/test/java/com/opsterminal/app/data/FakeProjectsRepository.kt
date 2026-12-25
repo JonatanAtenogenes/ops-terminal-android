@@ -1,0 +1,116 @@
+package com.opsterminal.app.data
+
+import com.opsterminal.app.domain.ProjectDetail
+import com.opsterminal.app.domain.ProjectOverview
+import com.opsterminal.app.domain.ProjectsRepository
+import com.opsterminal.app.domain.Task
+import com.opsterminal.app.domain.TaskStatus
+import kotlinx.coroutines.delay
+import java.io.IOException
+import java.time.LocalDate
+
+// In-memory stand-in for the API, used by the ViewModel tests
+class FakeProjectsRepository : ProjectsRepository {
+
+    // Set to true to see the error states
+    var failing = false
+
+    // Notes saved by check-ins, by project id
+    val notes = mutableMapOf<String, String>()
+
+    private val today = LocalDate.now()
+
+    private var projects = listOf(
+        ProjectOverview(
+            id = "1",
+            name = "SoundPulse",
+            percentage = 40,
+            currentStreak = 2,
+            lastCheckIn = today.minusDays(1),
+            last7Days = listOf(false, true, false, false, true, true, false),
+            nextStep = "tap a track to play it",
+        ),
+        ProjectOverview(
+            id = "2",
+            name = "Financial Help",
+            percentage = 60,
+            currentStreak = 0,
+            lastCheckIn = today.minusDays(9),
+            last7Days = List(7) { false },
+            nextStep = "pull Firestore data into Room",
+        ),
+        ProjectOverview(
+            id = "3",
+            name = "Ops Terminal",
+            percentage = 20,
+            currentStreak = 4,
+            lastCheckIn = today.minusDays(1),
+            last7Days = listOf(false, false, true, true, true, true, false),
+            nextStep = null,
+        ),
+    )
+
+    // Every task belongs to project "2"
+    private var tasks = listOf(
+        Task("t1", "Firestore to Room sync", TaskStatus.Todo, "high", null),
+        Task("t2", "Conflict screen", TaskStatus.Todo, "medium", null),
+    )
+
+    override suspend fun getOverview(): List<ProjectOverview> {
+        simulateNetwork()
+        // Never worked on first, then the oldest check-in
+        return projects.sortedWith(compareBy(nullsFirst()) { it.lastCheckIn })
+    }
+
+    override suspend fun getDetail(projectId: String): ProjectDetail {
+        simulateNetwork()
+        val project = projects.first { it.id == projectId }
+        val projectTasks = if (projectId == "2") tasks else emptyList()
+        val completed = projectTasks.count { it.status == TaskStatus.Done }
+        return ProjectDetail(
+            nextStep = project.nextStep,
+            percentage = project.percentage,
+            completed = completed,
+            pending = projectTasks.size - completed,
+            currentStreak = project.currentStreak,
+            longestStreak = project.currentStreak,
+            tasks = projectTasks,
+        )
+    }
+
+    override suspend fun checkIn(projectId: String, note: String?) {
+        simulateNetwork()
+        if (note != null) notes[projectId] = note
+        logToday(projectId)
+    }
+
+    override suspend fun setNextStep(projectId: String, nextStep: String?) {
+        simulateNetwork()
+        projects = projects.map { if (it.id == projectId) it.copy(nextStep = nextStep) else it }
+    }
+
+    override suspend fun completeTask(taskId: String) {
+        simulateNetwork()
+        tasks = tasks.map { if (it.id == taskId) it.copy(status = TaskStatus.Done) else it }
+        logToday("2")
+    }
+
+    private fun logToday(projectId: String) {
+        projects = projects.map { project ->
+            if (project.id != projectId || project.checkedInToday) {
+                project
+            } else {
+                project.copy(
+                    currentStreak = project.currentStreak + 1,
+                    lastCheckIn = today,
+                    last7Days = project.last7Days.dropLast(1) + true,
+                )
+            }
+        }
+    }
+
+    private suspend fun simulateNetwork() {
+        delay(600)
+        if (failing) throw IOException("Simulated network failure")
+    }
+}
