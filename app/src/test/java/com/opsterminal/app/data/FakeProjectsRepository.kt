@@ -89,6 +89,11 @@ class FakeProjectsRepository : ProjectsRepository {
         projects = projects.map { if (it.id == projectId) it.copy(nextStep = nextStep) else it }
     }
 
+    override suspend fun createTask(projectId: String, title: String, priority: String, dueDate: LocalDate?) {
+        simulateNetwork()
+        tasks = tasks + Task("t${tasks.size + 1}", title, TaskStatus.Todo, priority, dueDate)
+    }
+
     override suspend fun completeTask(taskId: String) {
         simulateNetwork()
         tasks = tasks.map { if (it.id == taskId) it.copy(status = TaskStatus.Done) else it }

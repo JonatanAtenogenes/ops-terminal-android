@@ -1,5 +1,7 @@
 package com.opsterminal.app.domain
 
+import java.time.LocalDate
+
 interface ProjectsRepository {
     /** Active projects, most neglected first. The order comes from the data source. */
     suspend fun getOverview(): List<ProjectOverview>
@@ -11,6 +13,8 @@ interface ProjectsRepository {
 
     /** Saves "Left off at"; null clears it. */
     suspend fun setNextStep(projectId: String, nextStep: String?)
+
+    suspend fun createTask(projectId: String, title: String, priority: String, dueDate: LocalDate?)
 
     /** Completes a task, which also logs today's check-in. It cannot be undone. */
     suspend fun completeTask(taskId: String)

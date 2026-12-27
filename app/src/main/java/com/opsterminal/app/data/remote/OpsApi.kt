@@ -22,6 +22,14 @@ data class CheckInRequest(val note: String? = null)
 @Serializable
 data class NextStepRequest(@SerialName("next_step") val nextStep: String?)
 
+// Without a date the field is left out: the API does not accept null here
+@Serializable
+data class CreateTaskRequest(
+    val title: String,
+    val priority: String,
+    @SerialName("due_date") val dueDate: String? = null, // YYYY-MM-DD
+)
+
 interface OpsApi {
     @GET("projects/overview")
     suspend fun getOverview(): List<ProjectOverviewDto>
@@ -31,6 +39,9 @@ interface OpsApi {
 
     @GET("projects/{id}/tasks")
     suspend fun getTasks(@Path("id") projectId: String): List<TaskDto>
+
+    @POST("projects/{id}/tasks")
+    suspend fun createTask(@Path("id") projectId: String, @Body request: CreateTaskRequest)
 
     @POST("projects/{id}/check-ins")
     suspend fun checkIn(@Path("id") projectId: String, @Body request: CheckInRequest)

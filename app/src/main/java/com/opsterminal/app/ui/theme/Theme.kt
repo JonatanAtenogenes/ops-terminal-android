@@ -61,6 +61,10 @@ fun OpsTerminalTheme(
                 onSurfaceVariant = colors.textDim,
                 outline = colors.line,
                 error = colors.alert,
+                // Dialogs and selected chips
+                surfaceContainerHigh = colors.panel,
+                secondaryContainer = colors.accent,
+                onSecondaryContainer = colors.onAccent,
             ),
             content = content,
         )

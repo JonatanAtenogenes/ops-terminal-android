@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class ProjectDetailState(
@@ -20,10 +21,18 @@ data class ProjectDetailState(
     val detail: ProjectDetail? = null, // null = loading, or failed
     val hasFailed: Boolean = false,
     val completingTaskId: String? = null,
+    val taskForm: TaskFormState? = null, // null = the form is closed
     val message: DetailMessage? = null,
 )
 
+/** The new task form. The typed values live in the screen. */
+data class TaskFormState(
+    val isSaving: Boolean = false,
+    val hasFailed: Boolean = false,
+)
+
 sealed interface DetailMessage {
+    data class TaskAdded(val title: String) : DetailMessage
     data class TaskCompleted(val title: String) : DetailMessage
     data class TaskFailed(val title: String) : DetailMessage
 }
@@ -58,8 +67,42 @@ class ProjectDetailViewModel @Inject constructor(
         if (current.detail != null) load(current.projectId)
     }
 
-    /** [onCompleted] lets the list know that the progress and the check-in changed. */
-    fun completeTask(taskId: String, onCompleted: () -> Unit) {
+    fun openTaskForm() {
+        _state.update { it?.copy(taskForm = TaskFormState(), message = null) }
+    }
+
+    fun closeTaskForm() {
+        _state.update { if (it?.taskForm?.isSaving == true) it else it?.copy(taskForm = null) }
+    }
+
+    /** [onChanged] lets the list know that the progress changed. */
+    fun saveTask(title: String, priority: String, dueDate: LocalDate?, onChanged: () -> Unit) {
+        val current = _state.value ?: return
+        val form = current.taskForm ?: return
+        val trimmedTitle = title.trim()
+        if (form.isSaving || trimmedTitle.isEmpty()) return
+
+        _state.value = current.copy(taskForm = TaskFormState(isSaving = true))
+        viewModelScope.launch {
+            try {
+                repository.createTask(current.projectId, trimmedTitle, priority, dueDate)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The form stays open with what was typed
+                updateIfOpen(current.projectId) { copy(taskForm = TaskFormState(hasFailed = true)) }
+                return@launch
+            }
+            updateIfOpen(current.projectId) {
+                copy(taskForm = null, message = DetailMessage.TaskAdded(trimmedTitle))
+            }
+            onChanged()
+            load(current.projectId)
+        }
+    }
+
+    /** [onChanged] lets the list know that the progress and the check-in changed. */
+    fun completeTask(taskId: String, onChanged: () -> Unit) {
         val current = _state.value ?: return
         val detail = current.detail ?: return
         val task = detail.tasks.find { it.id == taskId } ?: return
@@ -77,7 +120,7 @@ class ProjectDetailViewModel @Inject constructor(
                 }
                 return@launch
             }
-            onCompleted()
+            onChanged()
 
             val updated = try {
                 repository.getDetail(current.projectId)

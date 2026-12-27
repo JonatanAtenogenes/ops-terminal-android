@@ -51,6 +51,7 @@ private val DueDate = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 fun ProjectDetailScreen(
     state: ProjectDetailState,
     today: LocalDate,
+    onAddTask: () -> Unit,
     onCompleteTask: (String) -> Unit,
     onOpenForm: () -> Unit,
     onRetry: () -> Unit,
@@ -86,6 +87,7 @@ fun ProjectDetailScreen(
                     detail = detail,
                     today = today,
                     completingTaskId = state.completingTaskId,
+                    onAddTask = onAddTask,
                     onTaskClick = { taskToConfirm = it },
                     modifier = Modifier.weight(1f),
                 )
@@ -122,6 +124,7 @@ private fun DetailContent(
     detail: ProjectDetail,
     today: LocalDate,
     completingTaskId: String?,
+    onAddTask: () -> Unit,
     onTaskClick: (Task) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -150,6 +153,10 @@ private fun DetailContent(
                     )
                 }
             }
+        }
+        // Above the tasks, so a long list never hides it
+        item(key = "add") {
+            AddTaskRow(onAddTask)
         }
         if (detail.tasks.isEmpty()) {
             item(key = "empty") {
@@ -208,6 +215,19 @@ private fun ProgressRow(percentage: Int) {
             }
         }
         Text("$percentage%", style = OpsTheme.typography.body, color = colors.text)
+    }
+}
+
+@Composable
+private fun AddTaskRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("+ Add task", style = OpsTheme.typography.button, color = OpsTheme.colors.accent)
     }
 }
 
@@ -309,6 +329,7 @@ private fun StatusLine(text: String) {
 }
 
 private fun messageText(message: DetailMessage): String = when (message) {
+    is DetailMessage.TaskAdded -> "> Added \"${message.title}\"."
     is DetailMessage.TaskCompleted -> "> Completed \"${message.title}\"."
     is DetailMessage.TaskFailed -> "> Could not complete \"${message.title}\". Try again."
 }
@@ -334,6 +355,7 @@ private fun PreviewScreen(style: OpsStyle, state: ProjectDetailState) {
             ProjectDetailScreen(
                 state = state,
                 today = PreviewToday,
+                onAddTask = {},
                 onCompleteTask = {},
                 onOpenForm = {},
                 onRetry = {},
