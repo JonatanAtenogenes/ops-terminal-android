@@ -52,6 +52,30 @@ class ApiProjectsRepositoryTest {
     }
 
     @Test
+    fun `a new task sends its due date as a calendar day`() {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":"t1"}"""))
+
+        runBlocking { repository.createTask("p1", "Dashboard", "high", LocalDate.of(2026, 12, 30)) }
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/projects/p1/tasks", request.path)
+        assertEquals(
+            """{"title":"Dashboard","priority":"high","due_date":"2026-12-30"}""",
+            request.body.readUtf8(),
+        )
+    }
+
+    @Test
+    fun `a new task without a due date leaves the field out`() {
+        server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":"t1"}"""))
+
+        runBlocking { repository.createTask("p1", "Dashboard", "medium", null) }
+
+        assertEquals("""{"title":"Dashboard","priority":"medium"}""", server.takeRequest().body.readUtf8())
+    }
+
+    @Test
     fun `completing a task that is already done counts as success`() {
         server.enqueue(
             MockResponse()

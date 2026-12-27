@@ -2,6 +2,7 @@ package com.opsterminal.app.data
 
 import com.opsterminal.app.data.remote.ApiException
 import com.opsterminal.app.data.remote.CheckInRequest
+import com.opsterminal.app.data.remote.CreateTaskRequest
 import com.opsterminal.app.data.remote.NextStepRequest
 import com.opsterminal.app.data.remote.OpsApi
 import com.opsterminal.app.data.remote.toDomain
@@ -10,6 +11,7 @@ import com.opsterminal.app.domain.ProjectOverview
 import com.opsterminal.app.domain.ProjectsRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import java.time.LocalDate
 import javax.inject.Inject
 
 class ApiProjectsRepository @Inject constructor(
@@ -31,6 +33,10 @@ class ApiProjectsRepository @Inject constructor(
 
     override suspend fun setNextStep(projectId: String, nextStep: String?) =
         api.setNextStep(projectId, NextStepRequest(nextStep))
+
+    // LocalDate.toString() is already YYYY-MM-DD
+    override suspend fun createTask(projectId: String, title: String, priority: String, dueDate: LocalDate?) =
+        api.createTask(projectId, CreateTaskRequest(title, priority, dueDate?.toString()))
 
     override suspend fun completeTask(taskId: String) {
         try {

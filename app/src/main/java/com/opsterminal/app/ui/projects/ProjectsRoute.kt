@@ -54,12 +54,27 @@ fun ProjectsRoute(
     }
 
     val openDetail = detail
+    val openTaskForm = openDetail?.taskForm
+    if (openDetail != null && openTaskForm != null) {
+        TaskFormScreen(
+            projectName = openDetail.name,
+            form = openTaskForm,
+            onSave = { title, priority, dueDate ->
+                detailViewModel.saveTask(title, priority, dueDate, onChanged = viewModel::refresh)
+            },
+            onClose = detailViewModel::closeTaskForm,
+            modifier = modifier,
+        )
+        return
+    }
+
     if (openDetail != null) {
         ProjectDetailScreen(
             state = openDetail,
             today = today,
+            onAddTask = detailViewModel::openTaskForm,
             onCompleteTask = { taskId ->
-                detailViewModel.completeTask(taskId, onCompleted = viewModel::refresh)
+                detailViewModel.completeTask(taskId, onChanged = viewModel::refresh)
             },
             onOpenForm = { viewModel.openForm(openDetail.projectId) },
             onRetry = detailViewModel::retry,
