@@ -166,7 +166,7 @@ fun TaskFormScreen(
 // the chosen day would move back by one in Mexico
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DueDateDialog(initialDate: LocalDate?, onConfirm: (LocalDate?) -> Unit, onDismiss: () -> Unit) {
+internal fun DueDateDialog(initialDate: LocalDate?, onConfirm: (LocalDate?) -> Unit, onDismiss: () -> Unit) {
     val type = OpsTheme.typography
     val pickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),

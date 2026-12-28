@@ -354,6 +354,7 @@ private fun statusText(state: ProjectsUiState.Loaded): String = when (val messag
     is ProjectsMessage.CheckInLogged -> "> Check-in logged for \"${message.projectName}\"."
     is ProjectsMessage.CheckInFailed -> "> Check-in failed for \"${message.projectName}\". Try again."
     is ProjectsMessage.NextStepSaved -> "> Left off at saved for \"${message.projectName}\"."
+    is ProjectsMessage.ProjectAdded -> "> Project \"${message.projectName}\" added."
     null -> if (state.projects.isEmpty()) "> No active projects." else "> ${state.projects.size} active"
 }
 

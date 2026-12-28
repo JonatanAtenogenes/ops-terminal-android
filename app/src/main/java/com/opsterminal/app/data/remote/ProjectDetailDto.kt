@@ -34,6 +34,8 @@ fun ProjectStatusDto.toDomain(tasks: List<TaskDto>) = ProjectDetail(
     currentStreak = currentStreak,
     longestStreak = longestStreak,
     tasks = tasks.map { it.toDomain() },
+    description = project.description,
+    dueDate = project.dueDate?.let(LocalDate::parse),
 )
 
 private fun TaskDto.toDomain() = Task(
