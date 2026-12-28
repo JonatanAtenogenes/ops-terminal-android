@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.opsterminal.app.domain.ProjectDetail
+import com.opsterminal.app.domain.ProjectStatus
 import com.opsterminal.app.domain.Task
 import com.opsterminal.app.domain.TaskStatus
 import com.opsterminal.app.ui.theme.OpsStyle
@@ -57,6 +58,7 @@ fun ProjectDetailScreen(
     onRetry: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onSetStatus: (ProjectStatus) -> Unit = {},
 ) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
@@ -70,14 +72,26 @@ fun ProjectDetailScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = "< Projects",
-            style = type.body,
-            color = colors.textDim,
-            modifier = Modifier
-                .clickable(onClick = onClose)
-                .padding(vertical = 12.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "< Projects",
+                style = type.body,
+                color = colors.textDim,
+                modifier = Modifier
+                    .clickable(onClick = onClose)
+                    .padding(vertical = 12.dp),
+            )
+            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                // Waits for a task being completed, since both close or reload this screen
+                val enabled = state.completingTaskId == null
+                TextButton(onClick = { onSetStatus(ProjectStatus.Paused) }, enabled = enabled) {
+                    Text("Pause", style = type.body)
+                }
+                TextButton(onClick = { onSetStatus(ProjectStatus.Archived) }, enabled = enabled) {
+                    Text("Archive", style = type.body)
+                }
+            }
+        }
         Text(state.name, style = type.title, color = colors.text)
 
         val detail = state.detail

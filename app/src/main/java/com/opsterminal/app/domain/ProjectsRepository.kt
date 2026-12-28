@@ -21,4 +21,9 @@ interface ProjectsRepository {
 
     /** Throws [ProjectNameTakenException] when the name is in use. */
     suspend fun createProject(name: String, description: String?, dueDate: LocalDate?)
+
+    /** Paused and archived projects, paused first. */
+    suspend fun getInactiveProjects(): List<InactiveProject>
+
+    suspend fun setStatus(projectId: String, status: ProjectStatus)
 }

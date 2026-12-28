@@ -307,6 +307,13 @@ private fun commandText(message: ProjectsMessage?, selected: ProjectOverview): S
     message is ProjectsMessage.ProjectAdded && message.projectName == selected.name ->
         "Project \"${selected.name}\" added."
 
+    // The project already left the list, so it cannot be compared with the selected one
+    message is ProjectsMessage.StatusChanged ->
+        "\"${message.projectName}\" ${message.status.name.lowercase()}."
+
+    message is ProjectsMessage.StatusFailed ->
+        "ERROR: could not change \"${message.projectName}\". Try again."
+
     else -> "> log \"${selected.name}\""
 }
 

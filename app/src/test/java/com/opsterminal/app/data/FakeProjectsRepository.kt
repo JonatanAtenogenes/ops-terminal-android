@@ -1,15 +1,16 @@
 package com.opsterminal.app.data
 
+import com.opsterminal.app.domain.InactiveProject
 import com.opsterminal.app.domain.ProjectDetail
 import com.opsterminal.app.domain.ProjectNameTakenException
 import com.opsterminal.app.domain.ProjectOverview
+import com.opsterminal.app.domain.ProjectStatus
 import com.opsterminal.app.domain.ProjectsRepository
 import com.opsterminal.app.domain.Task
 import com.opsterminal.app.domain.TaskStatus
 import kotlinx.coroutines.delay
 import java.io.IOException
 import java.time.LocalDate
-import kotlin.time.Duration.Companion.milliseconds
 
 // In-memory stand-in for the API, used by the ViewModel tests
 class FakeProjectsRepository : ProjectsRepository {
@@ -52,6 +53,11 @@ class FakeProjectsRepository : ProjectsRepository {
         ),
     )
 
+    private var inactiveProjects = listOf(
+        InactiveProject("10", "Home Server", ProjectStatus.Paused, "move the logging test to Go"),
+        InactiveProject("11", "Bookshare", ProjectStatus.Archived, null),
+    )
+
     // Every task belongs to project "2"
     private var tasks = listOf(
         Task("t1", "Firestore to Room sync", TaskStatus.Todo, "high", null),
@@ -83,15 +89,28 @@ class FakeProjectsRepository : ProjectsRepository {
     override suspend fun createProject(name: String, description: String?, dueDate: LocalDate?) {
         simulateNetwork()
         if (projects.any { it.name == name }) throw ProjectNameTakenException()
-        projects = projects + ProjectOverview(
-            id = "${projects.size + 1}",
-            name = name,
-            percentage = 0,
-            currentStreak = 0,
-            lastCheckIn = null,
-            last7Days = List(7) { false },
-            nextStep = null,
-        )
+        projects = projects + newProject("${projects.size + 1}", name, nextStep = null)
+    }
+
+    override suspend fun getInactiveProjects(): List<InactiveProject> {
+        simulateNetwork()
+        return inactiveProjects.sortedBy { it.status }
+    }
+
+    override suspend fun setStatus(projectId: String, status: ProjectStatus) {
+        simulateNetwork()
+        val active = projects.find { it.id == projectId }
+        val inactive = inactiveProjects.find { it.id == projectId }
+        val name = active?.name ?: checkNotNull(inactive).name
+        val nextStep = active?.nextStep ?: inactive?.nextStep
+
+        projects = projects.filter { it.id != projectId }
+        inactiveProjects = inactiveProjects.filter { it.id != projectId }
+        if (status == ProjectStatus.Active) {
+            projects = projects + newProject(projectId, name, nextStep)
+        } else {
+            inactiveProjects = inactiveProjects + InactiveProject(projectId, name, status, nextStep)
+        }
     }
 
     override suspend fun checkIn(projectId: String, note: String?) {
@@ -116,6 +135,16 @@ class FakeProjectsRepository : ProjectsRepository {
         logToday("2")
     }
 
+    private fun newProject(id: String, name: String, nextStep: String?) = ProjectOverview(
+        id = id,
+        name = name,
+        percentage = 0,
+        currentStreak = 0,
+        lastCheckIn = null,
+        last7Days = List(7) { false },
+        nextStep = nextStep,
+    )
+
     private fun logToday(projectId: String) {
         projects = projects.map { project ->
             if (project.id != projectId || project.checkedInToday) {
@@ -131,7 +160,7 @@ class FakeProjectsRepository : ProjectsRepository {
     }
 
     private suspend fun simulateNetwork() {
-        delay(600.milliseconds)
+        delay(600)
         if (failing) throw IOException("Simulated network failure")
     }
 }

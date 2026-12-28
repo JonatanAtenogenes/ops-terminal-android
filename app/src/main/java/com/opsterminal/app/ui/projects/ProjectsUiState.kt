@@ -1,6 +1,7 @@
 package com.opsterminal.app.ui.projects
 
 import com.opsterminal.app.domain.ProjectOverview
+import com.opsterminal.app.domain.ProjectStatus
 
 sealed interface ProjectsUiState {
     data object Loading : ProjectsUiState
@@ -17,6 +18,8 @@ sealed interface ProjectsMessage {
     data class CheckInFailed(val projectName: String) : ProjectsMessage
     data class NextStepSaved(val projectName: String) : ProjectsMessage
     data class ProjectAdded(val projectName: String) : ProjectsMessage
+    data class StatusChanged(val projectName: String, val status: ProjectStatus) : ProjectsMessage
+    data class StatusFailed(val projectName: String) : ProjectsMessage
 }
 
 /** The check-in form, open for one project. The typed text lives in the screen. */
