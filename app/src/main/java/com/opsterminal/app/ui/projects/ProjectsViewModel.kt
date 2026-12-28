@@ -3,6 +3,7 @@ package com.opsterminal.app.ui.projects
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.opsterminal.app.domain.ProjectNameTakenException
+import com.opsterminal.app.domain.ProjectStatus
 import com.opsterminal.app.domain.ProjectsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -147,6 +148,22 @@ class ProjectsViewModel @Inject constructor(
                 _projectForm.value = null
                 showAndReload(ProjectsMessage.ProjectAdded(trimmedName))
             }
+        }
+    }
+
+    /** Pauses or archives a project. It leaves the list once the API confirms it. */
+    fun setStatus(projectId: String, projectName: String, status: ProjectStatus) {
+        viewModelScope.launch {
+            try {
+                repository.setStatus(projectId, status)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val current = _uiState.value as? ProjectsUiState.Loaded ?: return@launch
+                _uiState.value = current.copy(message = ProjectsMessage.StatusFailed(projectName))
+                return@launch
+            }
+            showAndReload(ProjectsMessage.StatusChanged(projectName, status))
         }
     }
 

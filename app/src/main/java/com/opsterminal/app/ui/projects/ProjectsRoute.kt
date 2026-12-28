@@ -1,10 +1,10 @@
 package com.opsterminal.app.ui.projects
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,11 +31,13 @@ fun ProjectsRoute(
     modifier: Modifier = Modifier,
     viewModel: ProjectsViewModel = hiltViewModel(),
     detailViewModel: ProjectDetailViewModel = hiltViewModel(),
+    inactiveViewModel: InactiveProjectsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
     val projectForm by viewModel.projectForm.collectAsStateWithLifecycle()
     val detail by detailViewModel.state.collectAsStateWithLifecycle()
+    val inactive by inactiveViewModel.state.collectAsStateWithLifecycle()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val stateHolder = rememberSaveableStateHolder()
 
@@ -75,6 +77,20 @@ fun ProjectsRoute(
         return
     }
 
+    val openInactive = inactive
+    if (openInactive != null) {
+        InactiveProjectsScreen(
+            state = openInactive,
+            onSetStatus = { projectId, status ->
+                inactiveViewModel.setStatus(projectId, status, onChanged = viewModel::refresh)
+            },
+            onRetry = inactiveViewModel::open,
+            onClose = inactiveViewModel::close,
+            modifier = modifier,
+        )
+        return
+    }
+
     val openDetail = detail
     val openTaskForm = openDetail?.taskForm
     if (openDetail != null && openTaskForm != null) {
@@ -102,6 +118,11 @@ fun ProjectsRoute(
             onRetry = detailViewModel::retry,
             onClose = detailViewModel::close,
             modifier = modifier,
+            // The project is about to leave the list, so there is nothing left to show here
+            onSetStatus = { status ->
+                viewModel.setStatus(openDetail.projectId, openDetail.name, status)
+                detailViewModel.close()
+            },
         )
         return
     }
@@ -138,23 +159,43 @@ fun ProjectsRoute(
                 )
             }
         }
-        // Outside both styles: it is the same action, and it is also needed with no projects
+        // Outside both styles: they are the same actions, also needed with no projects
         if (state is ProjectsUiState.Loaded) {
-            AddProjectRow(onClick = viewModel::openProjectForm)
+            BottomActions(
+                onAddProject = viewModel::openProjectForm,
+                onOpenInactive = inactiveViewModel::open,
+            )
         }
     }
 }
 
 @Composable
-private fun AddProjectRow(onClick: () -> Unit) {
+private fun BottomActions(onAddProject: () -> Unit, onOpenInactive: () -> Unit) {
+    val colors = OpsTheme.colors
+    val type = OpsTheme.typography
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .heightIn(min = 52.dp)
             .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("+ Add project", style = OpsTheme.typography.button, color = OpsTheme.colors.accent)
+        Text(
+            text = "+ Add project",
+            style = type.button,
+            color = colors.accent,
+            modifier = Modifier
+                .clickable(onClick = onAddProject)
+                .padding(vertical = 14.dp),
+        )
+        Text(
+            text = "Paused and archived",
+            style = type.body,
+            color = colors.textDim,
+            modifier = Modifier
+                .clickable(onClick = onOpenInactive)
+                .padding(vertical = 14.dp),
+        )
     }
 }

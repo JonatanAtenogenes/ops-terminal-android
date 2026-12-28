@@ -9,6 +9,7 @@ import java.time.LocalDate
 data class ProjectDto(
     val id: String,
     val name: String,
+    val status: String = "active",
     val description: String? = null,
     @SerialName("due_date") val dueDate: String? = null, // YYYY-MM-DD
     @SerialName("next_step") val nextStep: String? = null,

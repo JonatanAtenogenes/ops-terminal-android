@@ -7,9 +7,13 @@ import com.opsterminal.app.data.remote.CreateTaskRequest
 import com.opsterminal.app.data.remote.NextStepRequest
 import com.opsterminal.app.data.remote.OpsApi
 import com.opsterminal.app.data.remote.toDomain
+import com.opsterminal.app.data.remote.toInactiveProject
+import com.opsterminal.app.data.remote.toRequest
+import com.opsterminal.app.domain.InactiveProject
 import com.opsterminal.app.domain.ProjectDetail
 import com.opsterminal.app.domain.ProjectNameTakenException
 import com.opsterminal.app.domain.ProjectOverview
+import com.opsterminal.app.domain.ProjectStatus
 import com.opsterminal.app.domain.ProjectsRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -38,6 +42,13 @@ class ApiProjectsRepository @Inject constructor(
             throw if (e.code == "PROJECT_NAME_TAKEN") ProjectNameTakenException() else e
         }
     }
+
+    // One request for every status, instead of one for paused and one for archived
+    override suspend fun getInactiveProjects(): List<InactiveProject> =
+        api.getProjects().mapNotNull { it.toInactiveProject() }.sortedBy { it.status }
+
+    override suspend fun setStatus(projectId: String, status: ProjectStatus) =
+        api.setStatus(projectId, status.toRequest())
 
     override suspend fun checkIn(projectId: String, note: String?) =
         api.checkIn(projectId, CheckInRequest(note))

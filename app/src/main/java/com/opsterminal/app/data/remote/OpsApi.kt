@@ -37,6 +37,13 @@ interface OpsApi {
     @POST("projects")
     suspend fun createProject(@Body request: CreateProjectRequest)
 
+    /** Every project that is not deleted, whatever its status. */
+    @GET("projects")
+    suspend fun getProjects(): List<ProjectDto>
+
+    @PATCH("projects/{id}/status")
+    suspend fun setStatus(@Path("id") projectId: String, @Body request: SetStatusRequest)
+
     @GET("projects/{id}/status")
     suspend fun getStatus(@Path("id") projectId: String): ProjectStatusDto
 
