@@ -2,6 +2,7 @@ package com.opsterminal.app.ui.projects
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.opsterminal.app.domain.ProjectNameTakenException
 import com.opsterminal.app.domain.ProjectsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
@@ -22,6 +24,10 @@ class ProjectsViewModel @Inject constructor(
     // null = the form is closed
     private val _form = MutableStateFlow<CheckInFormState?>(null)
     val form: StateFlow<CheckInFormState?> = _form.asStateFlow()
+
+    // null = the form is closed
+    private val _projectForm = MutableStateFlow<ProjectFormState?>(null)
+    val projectForm: StateFlow<ProjectFormState?> = _projectForm.asStateFlow()
 
     init {
         load()
@@ -100,14 +106,56 @@ class ProjectsViewModel @Inject constructor(
             }
 
             _form.value = null
-            val message =
+            showAndReload(
                 if (logCheckIn) ProjectsMessage.CheckInLogged(project.name)
-                else ProjectsMessage.NextStepSaved(project.name)
-            val current = _uiState.value as? ProjectsUiState.Loaded ?: return@launch
-            val shown = current.copy(message = message)
-            _uiState.value = shown
-            reload(shown, message)
+                else ProjectsMessage.NextStepSaved(project.name),
+            )
         }
+    }
+
+    fun openProjectForm() {
+        val current = _uiState.value as? ProjectsUiState.Loaded ?: return
+        if (current.checkingInId == null) _projectForm.value = ProjectFormState()
+    }
+
+    fun closeProjectForm() {
+        if (_projectForm.value?.isSaving != true) _projectForm.value = null
+    }
+
+    fun saveProject(name: String, description: String, dueDate: LocalDate?) {
+        val form = _projectForm.value ?: return
+        val trimmedName = name.trim()
+        if (form.isSaving || trimmedName.isEmpty()) return
+
+        _projectForm.value = ProjectFormState(isSaving = true)
+        viewModelScope.launch {
+            val error = try {
+                repository.createProject(trimmedName, description.trim().ifEmpty { null }, dueDate)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ProjectNameTakenException) {
+                ProjectFormError.NameTaken
+            } catch (e: Exception) {
+                ProjectFormError.Failed
+            }
+
+            if (error != null) {
+                // The form stays open with what was typed
+                _projectForm.value = ProjectFormState(error = error)
+            } else {
+                _projectForm.value = null
+                showAndReload(ProjectsMessage.ProjectAdded(trimmedName))
+            }
+        }
+    }
+
+    // The message shows right away: the change is saved even if the reload fails
+    private suspend fun showAndReload(message: ProjectsMessage) {
+        val current = _uiState.value as? ProjectsUiState.Loaded ?: return
+        val shown = current.copy(message = message)
+        _uiState.value = shown
+        reload(shown, message)
     }
 
     // A failed reload is ignored: the list on screen is still useful

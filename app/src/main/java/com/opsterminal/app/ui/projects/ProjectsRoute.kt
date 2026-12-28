@@ -1,5 +1,12 @@
 package com.opsterminal.app.ui.projects
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -7,11 +14,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opsterminal.app.ui.theme.OpsStyle
+import com.opsterminal.app.ui.theme.OpsTheme
 import java.time.LocalDate
 
 @Composable
@@ -24,6 +34,7 @@ fun ProjectsRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
+    val projectForm by viewModel.projectForm.collectAsStateWithLifecycle()
     val detail by detailViewModel.state.collectAsStateWithLifecycle()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val stateHolder = rememberSaveableStateHolder()
@@ -48,6 +59,17 @@ fun ProjectsRoute(
             form = openForm,
             onSave = viewModel::saveForm,
             onClose = viewModel::closeForm,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val openProjectForm = projectForm
+    if (openProjectForm != null) {
+        ProjectFormScreen(
+            form = openProjectForm,
+            onSave = viewModel::saveProject,
+            onClose = viewModel::closeProjectForm,
             modifier = modifier,
         )
         return
@@ -90,28 +112,49 @@ fun ProjectsRoute(
             ?.let { detailViewModel.open(it.id, it.name) }
     }
 
-    // Keeps the scroll position and the selection while another screen is open
-    stateHolder.SaveableStateProvider("projects") {
-        when (style) {
-            OpsStyle.Clean -> ProjectsClean(
-                state = state,
-                today = today,
-                onCheckIn = viewModel::checkIn,
-                onOpen = onOpen,
-                onRetry = viewModel::load,
-                onToggleStyle = onToggleStyle,
-                modifier = modifier,
-            )
+    Column(modifier) {
+        val listModifier = Modifier.weight(1f)
+        // Keeps the scroll position and the selection while another screen is open
+        stateHolder.SaveableStateProvider("projects") {
+            when (style) {
+                OpsStyle.Clean -> ProjectsClean(
+                    state = state,
+                    today = today,
+                    onCheckIn = viewModel::checkIn,
+                    onOpen = onOpen,
+                    onRetry = viewModel::load,
+                    onToggleStyle = onToggleStyle,
+                    modifier = listModifier,
+                )
 
-            OpsStyle.Terminal -> ProjectsTerminal(
-                state = state,
-                today = today,
-                onCheckIn = viewModel::checkIn,
-                onOpen = onOpen,
-                onRetry = viewModel::load,
-                onToggleStyle = onToggleStyle,
-                modifier = modifier,
-            )
+                OpsStyle.Terminal -> ProjectsTerminal(
+                    state = state,
+                    today = today,
+                    onCheckIn = viewModel::checkIn,
+                    onOpen = onOpen,
+                    onRetry = viewModel::load,
+                    onToggleStyle = onToggleStyle,
+                    modifier = listModifier,
+                )
+            }
         }
+        // Outside both styles: it is the same action, and it is also needed with no projects
+        if (state is ProjectsUiState.Loaded) {
+            AddProjectRow(onClick = viewModel::openProjectForm)
+        }
+    }
+}
+
+@Composable
+private fun AddProjectRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("+ Add project", style = OpsTheme.typography.button, color = OpsTheme.colors.accent)
     }
 }

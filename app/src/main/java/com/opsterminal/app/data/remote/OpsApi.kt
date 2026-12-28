@@ -34,6 +34,9 @@ interface OpsApi {
     @GET("projects/overview")
     suspend fun getOverview(): List<ProjectOverviewDto>
 
+    @POST("projects")
+    suspend fun createProject(@Body request: CreateProjectRequest)
+
     @GET("projects/{id}/status")
     suspend fun getStatus(@Path("id") projectId: String): ProjectStatusDto
 

@@ -10,6 +10,8 @@ data class ProjectDetail(
     val currentStreak: Int,
     val longestStreak: Int,
     val tasks: List<Task>,
+    val description: String? = null,
+    val dueDate: LocalDate? = null,
 )
 
 data class Task(

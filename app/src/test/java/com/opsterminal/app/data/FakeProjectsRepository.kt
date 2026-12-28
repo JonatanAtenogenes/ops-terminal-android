@@ -1,6 +1,7 @@
 package com.opsterminal.app.data
 
 import com.opsterminal.app.domain.ProjectDetail
+import com.opsterminal.app.domain.ProjectNameTakenException
 import com.opsterminal.app.domain.ProjectOverview
 import com.opsterminal.app.domain.ProjectsRepository
 import com.opsterminal.app.domain.Task
@@ -8,6 +9,7 @@ import com.opsterminal.app.domain.TaskStatus
 import kotlinx.coroutines.delay
 import java.io.IOException
 import java.time.LocalDate
+import kotlin.time.Duration.Companion.milliseconds
 
 // In-memory stand-in for the API, used by the ViewModel tests
 class FakeProjectsRepository : ProjectsRepository {
@@ -78,6 +80,20 @@ class FakeProjectsRepository : ProjectsRepository {
         )
     }
 
+    override suspend fun createProject(name: String, description: String?, dueDate: LocalDate?) {
+        simulateNetwork()
+        if (projects.any { it.name == name }) throw ProjectNameTakenException()
+        projects = projects + ProjectOverview(
+            id = "${projects.size + 1}",
+            name = name,
+            percentage = 0,
+            currentStreak = 0,
+            lastCheckIn = null,
+            last7Days = List(7) { false },
+            nextStep = null,
+        )
+    }
+
     override suspend fun checkIn(projectId: String, note: String?) {
         simulateNetwork()
         if (note != null) notes[projectId] = note
@@ -115,7 +131,7 @@ class FakeProjectsRepository : ProjectsRepository {
     }
 
     private suspend fun simulateNetwork() {
-        delay(600)
+        delay(600.milliseconds)
         if (failing) throw IOException("Simulated network failure")
     }
 }

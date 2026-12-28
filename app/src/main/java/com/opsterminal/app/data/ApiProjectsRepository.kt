@@ -2,11 +2,13 @@ package com.opsterminal.app.data
 
 import com.opsterminal.app.data.remote.ApiException
 import com.opsterminal.app.data.remote.CheckInRequest
+import com.opsterminal.app.data.remote.CreateProjectRequest
 import com.opsterminal.app.data.remote.CreateTaskRequest
 import com.opsterminal.app.data.remote.NextStepRequest
 import com.opsterminal.app.data.remote.OpsApi
 import com.opsterminal.app.data.remote.toDomain
 import com.opsterminal.app.domain.ProjectDetail
+import com.opsterminal.app.domain.ProjectNameTakenException
 import com.opsterminal.app.domain.ProjectOverview
 import com.opsterminal.app.domain.ProjectsRepository
 import kotlinx.coroutines.async
@@ -28,13 +30,21 @@ class ApiProjectsRepository @Inject constructor(
         status.await().toDomain(tasks.await())
     }
 
+    // LocalDate.toString() is already YYYY-MM-DD
+    override suspend fun createProject(name: String, description: String?, dueDate: LocalDate?) {
+        try {
+            api.createProject(CreateProjectRequest(name, description, dueDate?.toString()))
+        } catch (e: ApiException) {
+            throw if (e.code == "PROJECT_NAME_TAKEN") ProjectNameTakenException() else e
+        }
+    }
+
     override suspend fun checkIn(projectId: String, note: String?) =
         api.checkIn(projectId, CheckInRequest(note))
 
     override suspend fun setNextStep(projectId: String, nextStep: String?) =
         api.setNextStep(projectId, NextStepRequest(nextStep))
 
-    // LocalDate.toString() is already YYYY-MM-DD
     override suspend fun createTask(projectId: String, title: String, priority: String, dueDate: LocalDate?) =
         api.createTask(projectId, CreateTaskRequest(title, priority, dueDate?.toString()))
 

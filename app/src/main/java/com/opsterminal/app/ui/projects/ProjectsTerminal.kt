@@ -304,6 +304,9 @@ private fun commandText(message: ProjectsMessage?, selected: ProjectOverview): S
     message is ProjectsMessage.NextStepSaved && message.projectName == selected.name ->
         "Left off at saved for \"${selected.name}\"."
 
+    message is ProjectsMessage.ProjectAdded && message.projectName == selected.name ->
+        "Project \"${selected.name}\" added."
+
     else -> "> log \"${selected.name}\""
 }
 

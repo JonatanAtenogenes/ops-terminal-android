@@ -138,6 +138,13 @@ private fun DetailContent(
                 modifier = Modifier.padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                val about = listOfNotNull(
+                    detail.description,
+                    detail.dueDate?.let { "due: ${it.format(DueDate)}" },
+                )
+                if (about.isNotEmpty()) {
+                    Text(about.joinToString("\n"), style = type.body, color = colors.textDim)
+                }
                 NextStepCard(detail.nextStep)
                 ProgressRow(detail.percentage)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -18,4 +18,7 @@ interface ProjectsRepository {
 
     /** Completes a task, which also logs today's check-in. It cannot be undone. */
     suspend fun completeTask(taskId: String)
+
+    /** Throws [ProjectNameTakenException] when the name is in use. */
+    suspend fun createProject(name: String, description: String?, dueDate: LocalDate?)
 }
