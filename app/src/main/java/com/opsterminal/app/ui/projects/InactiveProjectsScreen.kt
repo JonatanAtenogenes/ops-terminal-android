@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,10 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -34,12 +40,14 @@ import com.opsterminal.app.ui.theme.OpsTheme
 fun InactiveProjectsScreen(
     state: InactiveProjectsState,
     onSetStatus: (String, ProjectStatus) -> Unit,
+    onDelete: (String) -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
+    var projectToDelete by remember { mutableStateOf<InactiveProject?>(null) }
 
     BackHandler(onBack = onClose)
 
@@ -73,6 +81,7 @@ fun InactiveProjectsScreen(
                             isChanging = project.id == state.changingId,
                             enabled = state.changingId == null,
                             onSetStatus = { onSetStatus(project.id, it) },
+                            onDelete = { projectToDelete = project },
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -98,6 +107,18 @@ fun InactiveProjectsScreen(
             )
         }
     }
+
+    projectToDelete?.let { project ->
+        DeleteDialog(
+            title = "Delete ${project.name}?",
+            text = "Its tasks and check-ins go with it. It can't be restored from the app.",
+            onConfirm = {
+                projectToDelete = null
+                onDelete(project.id)
+            },
+            onDismiss = { projectToDelete = null },
+        )
+    }
 }
 
 @Composable
@@ -106,6 +127,7 @@ private fun InactiveProjectCard(
     isChanging: Boolean,
     enabled: Boolean,
     onSetStatus: (ProjectStatus) -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpsTheme.colors
@@ -151,6 +173,15 @@ private fun InactiveProjectCard(
                     Text("Archive", style = type.body)
                 }
             }
+            // Keeps Delete away from the actions that can be reverted
+            Spacer(Modifier.weight(1f))
+            TextButton(
+                onClick = onDelete,
+                enabled = enabled,
+                colors = ButtonDefaults.textButtonColors(contentColor = colors.alert),
+            ) {
+                Text("Delete", style = type.body)
+            }
         }
     }
 }
@@ -176,7 +207,13 @@ private val PreviewState = InactiveProjectsState(
 private fun PreviewScreen(style: OpsStyle, state: InactiveProjectsState) {
     OpsTerminalTheme(style) {
         Surface {
-            InactiveProjectsScreen(state, onSetStatus = { _, _ -> }, onRetry = {}, onClose = {})
+            InactiveProjectsScreen(
+                state = state,
+                onSetStatus = { _, _ -> },
+                onDelete = {},
+                onRetry = {},
+                onClose = {},
+            )
         }
     }
 }

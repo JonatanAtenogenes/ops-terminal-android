@@ -26,4 +26,10 @@ interface ProjectsRepository {
     suspend fun getInactiveProjects(): List<InactiveProject>
 
     suspend fun setStatus(projectId: String, status: ProjectStatus)
+
+    /** Removes a project with its tasks and check-ins. The app cannot restore it. */
+    suspend fun deleteProject(projectId: String)
+
+    /** Removes a task. A check-in logged by completing it is kept. */
+    suspend fun deleteTask(taskId: String)
 }

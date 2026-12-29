@@ -84,6 +84,7 @@ fun ProjectsRoute(
             onSetStatus = { projectId, status ->
                 inactiveViewModel.setStatus(projectId, status, onChanged = viewModel::refresh)
             },
+            onDelete = inactiveViewModel::delete,
             onRetry = inactiveViewModel::open,
             onClose = inactiveViewModel::close,
             modifier = modifier,
@@ -114,15 +115,18 @@ fun ProjectsRoute(
             onCompleteTask = { taskId ->
                 detailViewModel.completeTask(taskId, onChanged = viewModel::refresh)
             },
+            onDeleteTask = { taskId ->
+                detailViewModel.deleteTask(taskId, onChanged = viewModel::refresh)
+            },
             onOpenForm = { viewModel.openForm(openDetail.projectId) },
-            onRetry = detailViewModel::retry,
-            onClose = detailViewModel::close,
-            modifier = modifier,
             // The project is about to leave the list, so there is nothing left to show here
             onSetStatus = { status ->
                 viewModel.setStatus(openDetail.projectId, openDetail.name, status)
                 detailViewModel.close()
             },
+            onRetry = detailViewModel::retry,
+            onClose = detailViewModel::close,
+            modifier = modifier,
         )
         return
     }

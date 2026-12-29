@@ -8,6 +8,7 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -61,6 +62,12 @@ interface OpsApi {
 
     @POST("tasks/{id}/complete")
     suspend fun completeTask(@Path("id") taskId: String)
+
+    @DELETE("projects/{id}")
+    suspend fun deleteProject(@Path("id") projectId: String)
+
+    @DELETE("tasks/{id}")
+    suspend fun deleteTask(@Path("id") taskId: String)
 }
 
 fun createOpsApi(baseUrl: String, apiKey: String): OpsApi {

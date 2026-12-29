@@ -21,9 +21,13 @@ data class ProjectDetailState(
     val detail: ProjectDetail? = null, // null = loading, or failed
     val hasFailed: Boolean = false,
     val completingTaskId: String? = null,
+    val deletingTaskId: String? = null,
     val taskForm: TaskFormState? = null, // null = the form is closed
     val message: DetailMessage? = null,
-)
+) {
+    /** Only one task changes at a time. */
+    val busyTaskId: String? get() = completingTaskId ?: deletingTaskId
+}
 
 /** The new task form. The typed values live in the screen. */
 data class TaskFormState(
@@ -35,6 +39,8 @@ sealed interface DetailMessage {
     data class TaskAdded(val title: String) : DetailMessage
     data class TaskCompleted(val title: String) : DetailMessage
     data class TaskFailed(val title: String) : DetailMessage
+    data class TaskDeleted(val title: String) : DetailMessage
+    data class DeleteFailed(val title: String) : DetailMessage
 }
 
 @HiltViewModel
@@ -106,7 +112,7 @@ class ProjectDetailViewModel @Inject constructor(
         val current = _state.value ?: return
         val detail = current.detail ?: return
         val task = detail.tasks.find { it.id == taskId } ?: return
-        if (current.completingTaskId != null || task.status == TaskStatus.Done) return
+        if (current.busyTaskId != null || task.status == TaskStatus.Done) return
 
         _state.value = current.copy(completingTaskId = taskId, message = null)
         viewModelScope.launch {
@@ -139,6 +145,40 @@ class ProjectDetailViewModel @Inject constructor(
             }
         }
     }
+
+    /** [onChanged] lets the list know that the progress changed. */
+    fun deleteTask(taskId: String, onChanged: () -> Unit) {
+        val current = _state.value ?: return
+        val task = current.detail?.tasks?.find { it.id == taskId } ?: return
+        if (current.busyTaskId != null) return
+
+        _state.value = current.copy(deletingTaskId = taskId, message = null)
+        viewModelScope.launch {
+            try {
+                repository.deleteTask(taskId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateIfOpen(current.projectId) {
+                    copy(deletingTaskId = null, message = DetailMessage.DeleteFailed(task.title))
+                }
+                return@launch
+            }
+            // Removed right away; the reload then brings the new progress
+            updateIfOpen(current.projectId) {
+                copy(
+                    detail = detail?.withoutTask(taskId),
+                    deletingTaskId = null,
+                    message = DetailMessage.TaskDeleted(task.title),
+                )
+            }
+            onChanged()
+            load(current.projectId)
+        }
+    }
+
+    private fun ProjectDetail.withoutTask(taskId: String) =
+        copy(tasks = tasks.filter { it.id != taskId })
 
     private fun load(projectId: String) {
         viewModelScope.launch {

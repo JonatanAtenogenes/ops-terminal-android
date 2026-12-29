@@ -59,12 +59,21 @@ class ApiProjectsRepository @Inject constructor(
     override suspend fun createTask(projectId: String, title: String, priority: String, dueDate: LocalDate?) =
         api.createTask(projectId, CreateTaskRequest(title, priority, dueDate?.toString()))
 
-    override suspend fun completeTask(taskId: String) {
+    override suspend fun completeTask(taskId: String) =
+        acceptingAsDone("TASK_ALREADY_DONE") { api.completeTask(taskId) }
+
+    override suspend fun deleteProject(projectId: String) =
+        acceptingAsDone("PROJECT_NOT_FOUND") { api.deleteProject(projectId) }
+
+    override suspend fun deleteTask(taskId: String) =
+        acceptingAsDone("TASK_NOT_FOUND") { api.deleteTask(taskId) }
+
+    // A retry after a lost response finds the change already made, which is the goal
+    private suspend fun acceptingAsDone(code: String, request: suspend () -> Unit) {
         try {
-            api.completeTask(taskId)
+            request()
         } catch (e: ApiException) {
-            // A retry after a lost response finds the task already done, which is the goal
-            if (e.code != "TASK_ALREADY_DONE") throw e
+            if (e.code != code) throw e
         }
     }
 }

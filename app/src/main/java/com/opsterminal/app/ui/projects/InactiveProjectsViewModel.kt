@@ -17,7 +17,7 @@ import javax.inject.Inject
 data class InactiveProjectsState(
     val projects: List<InactiveProject>? = null, // null = loading, or failed
     val hasFailed: Boolean = false,
-    val changingId: String? = null, // project whose status is being sent
+    val changingId: String? = null, // project being restored, archived or deleted
     val failedName: String? = null, // project whose last change failed
 )
 
@@ -51,6 +51,29 @@ class InactiveProjectsViewModel @Inject constructor(
 
     /** [onChanged] lets the main list know that a project may be back. */
     fun setStatus(projectId: String, status: ProjectStatus, onChanged: () -> Unit) {
+        change(
+            projectId = projectId,
+            request = { repository.setStatus(projectId, status) },
+            newList = { it.withStatus(projectId, status) },
+            onChanged = onChanged,
+        )
+    }
+
+    // The main list only has active projects, so it does not need to know
+    fun delete(projectId: String) {
+        change(
+            projectId = projectId,
+            request = { repository.deleteProject(projectId) },
+            newList = { projects -> projects.filter { it.id != projectId } },
+        )
+    }
+
+    private fun change(
+        projectId: String,
+        request: suspend () -> Unit,
+        newList: (List<InactiveProject>) -> List<InactiveProject>,
+        onChanged: () -> Unit = {},
+    ) {
         val current = _state.value ?: return
         val project = current.projects?.find { it.id == projectId } ?: return
         if (current.changingId != null) return
@@ -58,14 +81,14 @@ class InactiveProjectsViewModel @Inject constructor(
         _state.value = current.copy(changingId = projectId, failedName = null)
         viewModelScope.launch {
             try {
-                repository.setStatus(projectId, status)
+                request()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.update { it?.copy(changingId = null, failedName = project.name) }
                 return@launch
             }
-            _state.update { it?.copy(projects = it.projects?.withStatus(projectId, status), changingId = null) }
+            _state.update { it?.copy(projects = it.projects?.let(newList), changingId = null) }
             onChanged()
         }
     }

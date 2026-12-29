@@ -135,6 +135,17 @@ class FakeProjectsRepository : ProjectsRepository {
         logToday("2")
     }
 
+    override suspend fun deleteProject(projectId: String) {
+        simulateNetwork()
+        projects = projects.filter { it.id != projectId }
+        inactiveProjects = inactiveProjects.filter { it.id != projectId }
+    }
+
+    override suspend fun deleteTask(taskId: String) {
+        simulateNetwork()
+        tasks = tasks.filter { it.id != taskId }
+    }
+
     private fun newProject(id: String, name: String, nextStep: String?) = ProjectOverview(
         id = id,
         name = name,
