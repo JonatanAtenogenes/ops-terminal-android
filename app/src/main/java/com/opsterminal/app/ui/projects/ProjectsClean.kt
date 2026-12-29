@@ -358,6 +358,7 @@ private fun statusText(state: ProjectsUiState.Loaded): String = when (val messag
     is ProjectsMessage.StatusChanged ->
         "> \"${message.projectName}\" ${message.status.name.lowercase()}."
     is ProjectsMessage.StatusFailed -> "> Could not change \"${message.projectName}\". Try again."
+    ProjectsMessage.RefreshFailed -> "> Could not refresh. Showing the last data."
     null -> if (state.projects.isEmpty()) "> No active projects." else "> ${state.projects.size} active"
 }
 

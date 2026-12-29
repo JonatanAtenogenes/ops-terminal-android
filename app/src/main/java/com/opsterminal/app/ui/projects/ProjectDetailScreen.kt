@@ -391,6 +391,7 @@ private fun messageText(message: DetailMessage): String = when (message) {
     is DetailMessage.TaskFailed -> "> Could not complete \"${message.title}\". Try again."
     is DetailMessage.TaskDeleted -> "> Deleted \"${message.title}\"."
     is DetailMessage.DeleteFailed -> "> Could not delete \"${message.title}\". Try again."
+    DetailMessage.RefreshFailed -> "> Could not refresh. Showing the last data."
 }
 
 private val PreviewDetail = ProjectDetail(

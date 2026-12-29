@@ -16,6 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProjectsViewModelTest {
@@ -98,16 +99,17 @@ class ProjectsViewModelTest {
     }
 
     @Test
-    fun `a failed refresh keeps the list on screen`() = runTest {
+    fun `a failed refresh keeps the list on screen and says so`() = runTest {
         val viewModel = ProjectsViewModel(repository)
         advanceUntilIdle()
-        val before = viewModel.uiState.value
+        val before = viewModel.loaded().projects
 
         repository.failing = true
         viewModel.refresh()
         advanceUntilIdle()
 
-        assertEquals(before, viewModel.uiState.value)
+        assertEquals(before, viewModel.loaded().projects)
+        assertEquals(ProjectsMessage.RefreshFailed, viewModel.loaded().message)
     }
 
     @Test
@@ -118,7 +120,7 @@ class ProjectsViewModelTest {
         viewModel.refresh()
         viewModel.checkIn("2")
         // The refresh has finished by now, the check-in has not
-        advanceTimeBy(700)
+        advanceTimeBy(700.milliseconds)
 
         assertEquals("2", viewModel.loaded().checkingInId)
     }

@@ -35,6 +35,7 @@ fun ProjectsRoute(
     reportViewModel: ReportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
     val projectForm by viewModel.projectForm.collectAsStateWithLifecycle()
     val detail by detailViewModel.state.collectAsStateWithLifecycle()
@@ -44,10 +45,11 @@ fun ProjectsRoute(
     val stateHolder = rememberSaveableStateHolder()
 
     // The app may come back on a different day than the one it was left on
-    LifecycleResumeEffect(viewModel, detailViewModel, reportViewModel) {
+    LifecycleResumeEffect(viewModel, detailViewModel, inactiveViewModel, reportViewModel) {
         today = LocalDate.now()
         viewModel.refresh()
         detailViewModel.refresh()
+        inactiveViewModel.refresh()
         reportViewModel.refresh()
         onPauseOrDispose { }
     }
@@ -56,6 +58,12 @@ fun ProjectsRoute(
     val isFormClosed = form == null
     LaunchedEffect(isFormClosed) {
         if (isFormClosed) detailViewModel.refresh()
+    }
+
+    // The detail loads its own data, which may be newer than the list
+    val isDetailClosed = detail == null
+    LaunchedEffect(isDetailClosed) {
+        if (isDetailClosed) viewModel.reload()
     }
 
     val openForm = form
@@ -82,35 +90,37 @@ fun ProjectsRoute(
 
     val openInactive = inactive
     if (openInactive != null) {
-        InactiveProjectsScreen(
-            state = openInactive,
-            onSetStatus = { projectId, status ->
-                inactiveViewModel.setStatus(projectId, status, onChanged = viewModel::refresh)
-            },
-            onDelete = inactiveViewModel::delete,
-            onRetry = inactiveViewModel::open,
-            onClose = inactiveViewModel::close,
-            modifier = modifier,
-        )
+        RefreshBox(openInactive.isRefreshing, inactiveViewModel::pullToRefresh, modifier) {
+            InactiveProjectsScreen(
+                state = openInactive,
+                onSetStatus = { projectId, status ->
+                    inactiveViewModel.setStatus(projectId, status, onChanged = viewModel::refresh)
+                },
+                onDelete = inactiveViewModel::delete,
+                onRetry = inactiveViewModel::open,
+                onClose = inactiveViewModel::close,
+            )
+        }
         return
     }
 
     val openReport = report
     if (openReport != null) {
-        ReportScreen(
-            state = openReport,
-            onCompleteTask = { taskId ->
-                reportViewModel.completeTask(taskId, onChanged = viewModel::refresh)
-            },
-            // The report closes, so going back from the project leads to the list
-            onOpenProject = { task ->
-                reportViewModel.close()
-                detailViewModel.open(task.projectId, task.projectName)
-            },
-            onRetry = reportViewModel::open,
-            onClose = reportViewModel::close,
-            modifier = modifier,
-        )
+        RefreshBox(openReport.isRefreshing, reportViewModel::pullToRefresh, modifier) {
+            ReportScreen(
+                state = openReport,
+                onCompleteTask = { taskId ->
+                    reportViewModel.completeTask(taskId, onChanged = viewModel::refresh)
+                },
+                // The report closes, so going back from the project leads to the list
+                onOpenProject = { task ->
+                    reportViewModel.close()
+                    detailViewModel.open(task.projectId, task.projectName)
+                },
+                onRetry = reportViewModel::open,
+                onClose = reportViewModel::close,
+            )
+        }
         return
     }
 
@@ -130,26 +140,27 @@ fun ProjectsRoute(
     }
 
     if (openDetail != null) {
-        ProjectDetailScreen(
-            state = openDetail,
-            today = today,
-            onAddTask = detailViewModel::openTaskForm,
-            onCompleteTask = { taskId ->
-                detailViewModel.completeTask(taskId, onChanged = viewModel::refresh)
-            },
-            onDeleteTask = { taskId ->
-                detailViewModel.deleteTask(taskId, onChanged = viewModel::refresh)
-            },
-            onOpenForm = { viewModel.openForm(openDetail.projectId) },
-            // The project is about to leave the list, so there is nothing left to show here
-            onSetStatus = { status ->
-                viewModel.setStatus(openDetail.projectId, openDetail.name, status)
-                detailViewModel.close()
-            },
-            onRetry = detailViewModel::retry,
-            onClose = detailViewModel::close,
-            modifier = modifier,
-        )
+        RefreshBox(openDetail.isRefreshing, detailViewModel::pullToRefresh, modifier) {
+            ProjectDetailScreen(
+                state = openDetail,
+                today = today,
+                onAddTask = detailViewModel::openTaskForm,
+                onCompleteTask = { taskId ->
+                    detailViewModel.completeTask(taskId, onChanged = viewModel::refresh)
+                },
+                onDeleteTask = { taskId ->
+                    detailViewModel.deleteTask(taskId, onChanged = viewModel::refresh)
+                },
+                onOpenForm = { viewModel.openForm(openDetail.projectId, openDetail.detail) },
+                // The project is about to leave the list, so there is nothing left to show here
+                onSetStatus = { status ->
+                    viewModel.setStatus(openDetail.projectId, openDetail.name, status)
+                    detailViewModel.close()
+                },
+                onRetry = detailViewModel::retry,
+                onClose = detailViewModel::close,
+            )
+        }
         return
     }
 
@@ -160,29 +171,28 @@ fun ProjectsRoute(
     }
 
     Column(modifier) {
-        val listModifier = Modifier.weight(1f)
-        // Keeps the scroll position and the selection while another screen is open
-        stateHolder.SaveableStateProvider("projects") {
-            when (style) {
-                OpsStyle.Clean -> ProjectsClean(
-                    state = state,
-                    today = today,
-                    onCheckIn = viewModel::checkIn,
-                    onOpen = onOpen,
-                    onRetry = viewModel::load,
-                    onToggleStyle = onToggleStyle,
-                    modifier = listModifier,
-                )
+        RefreshBox(isRefreshing, viewModel::pullToRefresh, Modifier.weight(1f)) {
+            // Keeps the scroll position and the selection while another screen is open
+            stateHolder.SaveableStateProvider("projects") {
+                when (style) {
+                    OpsStyle.Clean -> ProjectsClean(
+                        state = state,
+                        today = today,
+                        onCheckIn = viewModel::checkIn,
+                        onOpen = onOpen,
+                        onRetry = viewModel::load,
+                        onToggleStyle = onToggleStyle,
+                    )
 
-                OpsStyle.Terminal -> ProjectsTerminal(
-                    state = state,
-                    today = today,
-                    onCheckIn = viewModel::checkIn,
-                    onOpen = onOpen,
-                    onRetry = viewModel::load,
-                    onToggleStyle = onToggleStyle,
-                    modifier = listModifier,
-                )
+                    OpsStyle.Terminal -> ProjectsTerminal(
+                        state = state,
+                        today = today,
+                        onCheckIn = viewModel::checkIn,
+                        onOpen = onOpen,
+                        onRetry = viewModel::load,
+                        onToggleStyle = onToggleStyle,
+                    )
+                }
             }
         }
         // Outside both styles: they are the same actions, also needed with no projects

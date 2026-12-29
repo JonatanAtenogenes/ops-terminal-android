@@ -230,6 +230,7 @@ private fun StatusLine(text: String) {
 private fun messageText(message: ReportMessage): String = when (message) {
     is ReportMessage.TaskCompleted -> "> Completed \"${message.title}\"."
     is ReportMessage.TaskFailed -> "> Could not complete \"${message.title}\". Try again."
+    ReportMessage.RefreshFailed -> "> Could not refresh. Showing the last data."
 }
 
 private val PreviewState = ReportState(

@@ -20,6 +20,8 @@ sealed interface ProjectsMessage {
     data class ProjectAdded(val projectName: String) : ProjectsMessage
     data class StatusChanged(val projectName: String, val status: ProjectStatus) : ProjectsMessage
     data class StatusFailed(val projectName: String) : ProjectsMessage
+
+    data object RefreshFailed : ProjectsMessage
 }
 
 /** The check-in form, open for one project. The typed text lives in the screen. */

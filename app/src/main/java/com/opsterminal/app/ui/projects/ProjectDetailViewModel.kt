@@ -7,6 +7,7 @@ import com.opsterminal.app.domain.ProjectsRepository
 import com.opsterminal.app.domain.TaskStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ data class ProjectDetailState(
     val name: String, // known from the list, so the title shows while loading
     val detail: ProjectDetail? = null, // null = loading, or failed
     val hasFailed: Boolean = false,
+    val isRefreshing: Boolean = false, // only when the user asked for it
     val completingTaskId: String? = null,
     val deletingTaskId: String? = null,
     val taskForm: TaskFormState? = null, // null = the form is closed
@@ -41,6 +43,7 @@ sealed interface DetailMessage {
     data class TaskFailed(val title: String) : DetailMessage
     data class TaskDeleted(val title: String) : DetailMessage
     data class DeleteFailed(val title: String) : DetailMessage
+    data object RefreshFailed : DetailMessage
 }
 
 @HiltViewModel
@@ -51,6 +54,8 @@ class ProjectDetailViewModel @Inject constructor(
     // null = no project is open
     private val _state = MutableStateFlow<ProjectDetailState?>(null)
     val state: StateFlow<ProjectDetailState?> = _state.asStateFlow()
+
+    private var loadJob: Job? = null
 
     fun open(projectId: String, name: String) {
         _state.value = ProjectDetailState(projectId, name)
@@ -67,10 +72,18 @@ class ProjectDetailViewModel @Inject constructor(
         load(current.projectId)
     }
 
+    fun pullToRefresh() {
+        if (_state.value?.detail == null) return
+        _state.update { it?.copy(isRefreshing = true) }
+        refresh()
+    }
+
     /** Updates the open project in the background, keeping its data on screen. */
     fun refresh() {
         val current = _state.value ?: return
-        if (current.detail != null) load(current.projectId)
+        if (current.detail == null) return
+        _state.value = current.copy(message = null)
+        load(current.projectId)
     }
 
     fun openTaskForm() {
@@ -103,7 +116,7 @@ class ProjectDetailViewModel @Inject constructor(
                 copy(taskForm = null, message = DetailMessage.TaskAdded(trimmedTitle))
             }
             onChanged()
-            load(current.projectId)
+            reloadIfOpen(current.projectId)
         }
     }
 
@@ -137,8 +150,11 @@ class ProjectDetailViewModel @Inject constructor(
                 detail.copy(tasks = detail.tasks.map { if (it.id == taskId) it.copy(status = TaskStatus.Done) else it })
             }
             updateIfOpen(current.projectId) {
+                // A load still running may have started before the task was completed
+                loadJob?.cancel()
                 copy(
                     detail = updated,
+                    isRefreshing = false,
                     completingTaskId = null,
                     message = DetailMessage.TaskCompleted(task.title),
                 )
@@ -173,23 +189,36 @@ class ProjectDetailViewModel @Inject constructor(
                 )
             }
             onChanged()
-            load(current.projectId)
+            reloadIfOpen(current.projectId)
         }
     }
 
     private fun ProjectDetail.withoutTask(taskId: String) =
         copy(tasks = tasks.filter { it.id != taskId })
 
+    // Another project may be open by now, and its load must not be cancelled
+    private fun reloadIfOpen(projectId: String) {
+        if (_state.value?.projectId == projectId) load(projectId)
+    }
+
     private fun load(projectId: String) {
-        viewModelScope.launch {
+        // Only the newest load counts: an older response must not replace it
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 val loaded = repository.getDetail(projectId)
-                updateIfOpen(projectId) { copy(detail = loaded, hasFailed = false) }
+                updateIfOpen(projectId) { copy(detail = loaded, hasFailed = false, isRefreshing = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // With data already on screen, a failed refresh is ignored
-                updateIfOpen(projectId) { copy(hasFailed = detail == null) }
+                updateIfOpen(projectId) {
+                    if (detail == null) {
+                        copy(hasFailed = true)
+                    } else {
+                        // What was just saved matters more than the failed reload
+                        copy(isRefreshing = false, message = message ?: DetailMessage.RefreshFailed)
+                    }
+                }
             }
         }
     }
