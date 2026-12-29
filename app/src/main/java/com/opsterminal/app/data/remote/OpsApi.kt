@@ -68,6 +68,9 @@ interface OpsApi {
 
     @DELETE("tasks/{id}")
     suspend fun deleteTask(@Path("id") taskId: String)
+
+    @GET("report")
+    suspend fun getReport(): ReportDto
 }
 
 fun createOpsApi(baseUrl: String, apiKey: String): OpsApi {

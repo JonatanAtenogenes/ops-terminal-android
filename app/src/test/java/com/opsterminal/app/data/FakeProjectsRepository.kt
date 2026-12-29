@@ -1,16 +1,20 @@
 package com.opsterminal.app.data
 
+import com.opsterminal.app.domain.DueTask
 import com.opsterminal.app.domain.InactiveProject
 import com.opsterminal.app.domain.ProjectDetail
 import com.opsterminal.app.domain.ProjectNameTakenException
 import com.opsterminal.app.domain.ProjectOverview
 import com.opsterminal.app.domain.ProjectStatus
 import com.opsterminal.app.domain.ProjectsRepository
+import com.opsterminal.app.domain.Report
 import com.opsterminal.app.domain.Task
 import com.opsterminal.app.domain.TaskStatus
 import kotlinx.coroutines.delay
 import java.io.IOException
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.time.Duration.Companion.milliseconds
 
 // In-memory stand-in for the API, used by the ViewModel tests
 class FakeProjectsRepository : ProjectsRepository {
@@ -146,6 +150,26 @@ class FakeProjectsRepository : ProjectsRepository {
         tasks = tasks.filter { it.id != taskId }
     }
 
+    override suspend fun getReport(): Report {
+        simulateNetwork()
+        val dueTasks = tasks.mapNotNull { task ->
+            val dueDate = task.dueDate
+            if (task.status == TaskStatus.Done || dueDate == null || dueDate > today) return@mapNotNull null
+            DueTask(
+                id = task.id,
+                title = task.title,
+                priority = task.priority,
+                projectId = "2",
+                projectName = "Financial Help",
+                daysLate = ChronoUnit.DAYS.between(dueDate, today).toInt(),
+            )
+        }
+        return Report(
+            overdue = dueTasks.filter { it.daysLate > 0 }.sortedByDescending { it.daysLate },
+            today = dueTasks.filter { it.daysLate == 0 },
+        )
+    }
+
     private fun newProject(id: String, name: String, nextStep: String?) = ProjectOverview(
         id = id,
         name = name,
@@ -171,7 +195,7 @@ class FakeProjectsRepository : ProjectsRepository {
     }
 
     private suspend fun simulateNetwork() {
-        delay(600)
+        delay(600.milliseconds)
         if (failing) throw IOException("Simulated network failure")
     }
 }

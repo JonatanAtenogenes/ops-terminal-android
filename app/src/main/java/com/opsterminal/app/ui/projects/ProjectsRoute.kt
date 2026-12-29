@@ -32,20 +32,23 @@ fun ProjectsRoute(
     viewModel: ProjectsViewModel = hiltViewModel(),
     detailViewModel: ProjectDetailViewModel = hiltViewModel(),
     inactiveViewModel: InactiveProjectsViewModel = hiltViewModel(),
+    reportViewModel: ReportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
     val projectForm by viewModel.projectForm.collectAsStateWithLifecycle()
     val detail by detailViewModel.state.collectAsStateWithLifecycle()
     val inactive by inactiveViewModel.state.collectAsStateWithLifecycle()
+    val report by reportViewModel.state.collectAsStateWithLifecycle()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val stateHolder = rememberSaveableStateHolder()
 
     // The app may come back on a different day than the one it was left on
-    LifecycleResumeEffect(viewModel, detailViewModel) {
+    LifecycleResumeEffect(viewModel, detailViewModel, reportViewModel) {
         today = LocalDate.now()
         viewModel.refresh()
         detailViewModel.refresh()
+        reportViewModel.refresh()
         onPauseOrDispose { }
     }
 
@@ -87,6 +90,25 @@ fun ProjectsRoute(
             onDelete = inactiveViewModel::delete,
             onRetry = inactiveViewModel::open,
             onClose = inactiveViewModel::close,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val openReport = report
+    if (openReport != null) {
+        ReportScreen(
+            state = openReport,
+            onCompleteTask = { taskId ->
+                reportViewModel.completeTask(taskId, onChanged = viewModel::refresh)
+            },
+            // The report closes, so going back from the project leads to the list
+            onOpenProject = { task ->
+                reportViewModel.close()
+                detailViewModel.open(task.projectId, task.projectName)
+            },
+            onRetry = reportViewModel::open,
+            onClose = reportViewModel::close,
             modifier = modifier,
         )
         return
@@ -167,6 +189,7 @@ fun ProjectsRoute(
         if (state is ProjectsUiState.Loaded) {
             BottomActions(
                 onAddProject = viewModel::openProjectForm,
+                onOpenReport = reportViewModel::open,
                 onOpenInactive = inactiveViewModel::open,
             )
         }
@@ -174,7 +197,11 @@ fun ProjectsRoute(
 }
 
 @Composable
-private fun BottomActions(onAddProject: () -> Unit, onOpenInactive: () -> Unit) {
+private fun BottomActions(
+    onAddProject: () -> Unit,
+    onOpenReport: () -> Unit,
+    onOpenInactive: () -> Unit,
+) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
 
@@ -194,7 +221,15 @@ private fun BottomActions(onAddProject: () -> Unit, onOpenInactive: () -> Unit) 
                 .padding(vertical = 14.dp),
         )
         Text(
-            text = "Paused and archived",
+            text = "Report",
+            style = type.body,
+            color = colors.text,
+            modifier = Modifier
+                .clickable(onClick = onOpenReport)
+                .padding(vertical = 14.dp),
+        )
+        Text(
+            text = "Inactive",
             style = type.body,
             color = colors.textDim,
             modifier = Modifier

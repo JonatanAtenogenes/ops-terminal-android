@@ -32,4 +32,6 @@ interface ProjectsRepository {
 
     /** Removes a task. A check-in logged by completing it is kept. */
     suspend fun deleteTask(taskId: String)
+
+    suspend fun getReport(): Report
 }

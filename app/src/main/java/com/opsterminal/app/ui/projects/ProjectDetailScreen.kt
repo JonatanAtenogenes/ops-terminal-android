@@ -190,6 +190,13 @@ private fun DetailContent(
                         style = type.body,
                         color = if (detail.currentStreak == 0) colors.alert else colors.text,
                     )
+                    detail.onTimePercentage?.let {
+                        Text(
+                            text = onTimeText(it, detail.averageDelayDays),
+                            style = type.body,
+                            color = colors.text,
+                        )
+                    }
                 }
             }
         }
