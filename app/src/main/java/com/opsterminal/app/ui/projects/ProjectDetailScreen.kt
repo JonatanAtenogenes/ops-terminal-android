@@ -54,15 +54,17 @@ fun ProjectDetailScreen(
     today: LocalDate,
     onAddTask: () -> Unit,
     onCompleteTask: (String) -> Unit,
+    onDeleteTask: (String) -> Unit,
     onOpenForm: () -> Unit,
+    onSetStatus: (ProjectStatus) -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    onSetStatus: (ProjectStatus) -> Unit = {},
 ) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
-    var taskToConfirm by remember { mutableStateOf<Task?>(null) }
+    var taskToComplete by remember { mutableStateOf<Task?>(null) }
+    var taskToDelete by remember { mutableStateOf<Task?>(null) }
 
     BackHandler(onBack = onClose)
 
@@ -82,8 +84,8 @@ fun ProjectDetailScreen(
                     .padding(vertical = 12.dp),
             )
             Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                // Waits for a task being completed, since both close or reload this screen
-                val enabled = state.completingTaskId == null
+                // Waits for a task being changed, since both close or reload this screen
+                val enabled = state.busyTaskId == null
                 TextButton(onClick = { onSetStatus(ProjectStatus.Paused) }, enabled = enabled) {
                     Text("Pause", style = type.body)
                 }
@@ -100,9 +102,10 @@ fun ProjectDetailScreen(
                 DetailContent(
                     detail = detail,
                     today = today,
-                    completingTaskId = state.completingTaskId,
+                    busyTaskId = state.busyTaskId,
                     onAddTask = onAddTask,
-                    onTaskClick = { taskToConfirm = it },
+                    // A finished task can only be deleted
+                    onTaskClick = { if (it.status == TaskStatus.Done) taskToDelete = it else taskToComplete = it },
                     modifier = Modifier.weight(1f),
                 )
                 state.message?.let { StatusLine(messageText(it)) }
@@ -120,15 +123,30 @@ fun ProjectDetailScreen(
         }
     }
 
-    val task = taskToConfirm
-    if (task != null) {
-        ConfirmDialog(
+    taskToComplete?.let { task ->
+        CompleteDialog(
             task = task,
             onConfirm = {
-                taskToConfirm = null
+                taskToComplete = null
                 onCompleteTask(task.id)
             },
-            onDismiss = { taskToConfirm = null },
+            onDelete = {
+                taskToComplete = null
+                taskToDelete = task
+            },
+            onDismiss = { taskToComplete = null },
+        )
+    }
+
+    taskToDelete?.let { task ->
+        DeleteDialog(
+            title = "Delete this task?",
+            text = "${task.title}\n\nIt can't be restored from the app.",
+            onConfirm = {
+                taskToDelete = null
+                onDeleteTask(task.id)
+            },
+            onDismiss = { taskToDelete = null },
         )
     }
 }
@@ -137,7 +155,7 @@ fun ProjectDetailScreen(
 private fun DetailContent(
     detail: ProjectDetail,
     today: LocalDate,
-    completingTaskId: String?,
+    busyTaskId: String?,
     onAddTask: () -> Unit,
     onTaskClick: (Task) -> Unit,
     modifier: Modifier = Modifier,
@@ -189,8 +207,8 @@ private fun DetailContent(
             TaskRow(
                 task = task,
                 today = today,
-                isCompleting = task.id == completingTaskId,
-                enabled = completingTaskId == null && task.status != TaskStatus.Done,
+                isBusy = task.id == busyTaskId,
+                enabled = busyTaskId == null,
                 onClick = { onTaskClick(task) },
                 modifier = Modifier.animateItem(),
             )
@@ -256,7 +274,7 @@ private fun AddTaskRow(onClick: () -> Unit) {
 private fun TaskRow(
     task: Task,
     today: LocalDate,
-    isCompleting: Boolean,
+    isBusy: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -265,7 +283,7 @@ private fun TaskRow(
     val type = OpsTheme.typography
     val isDone = task.status == TaskStatus.Done
     val mark = when {
-        isCompleting -> "[…]"
+        isBusy -> "[…]"
         isDone -> "[x]"
         task.status == TaskStatus.InProgress -> "[~]"
         else -> "[ ]"
@@ -276,7 +294,11 @@ private fun TaskRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = enabled, onClickLabel = "Complete task", onClick = onClick)
+                .clickable(
+                    enabled = enabled,
+                    onClickLabel = if (isDone) "Delete task" else "Complete or delete task",
+                    onClick = onClick,
+                )
                 .heightIn(min = 52.dp)
                 .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -305,7 +327,12 @@ private fun TaskRow(
 
 // Completing cannot be undone, so one accidental tap must not be enough
 @Composable
-private fun ConfirmDialog(task: Task, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun CompleteDialog(
+    task: Task,
+    onConfirm: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
 
@@ -321,6 +348,8 @@ private fun ConfirmDialog(task: Task, onConfirm: () -> Unit, onDismiss: () -> Un
             TextButton(onClick = onConfirm) { Text("Complete", style = type.body) }
         },
         dismissButton = {
+            // Opens its own confirmation, it does not delete yet
+            TextButton(onClick = onDelete) { Text("Delete", style = type.body, color = colors.alert) }
             TextButton(onClick = onDismiss) { Text("Cancel", style = type.body) }
         },
     )
@@ -353,6 +382,8 @@ private fun messageText(message: DetailMessage): String = when (message) {
     is DetailMessage.TaskAdded -> "> Added \"${message.title}\"."
     is DetailMessage.TaskCompleted -> "> Completed \"${message.title}\"."
     is DetailMessage.TaskFailed -> "> Could not complete \"${message.title}\". Try again."
+    is DetailMessage.TaskDeleted -> "> Deleted \"${message.title}\"."
+    is DetailMessage.DeleteFailed -> "> Could not delete \"${message.title}\". Try again."
 }
 
 private val PreviewDetail = ProjectDetail(
@@ -378,7 +409,9 @@ private fun PreviewScreen(style: OpsStyle, state: ProjectDetailState) {
                 today = PreviewToday,
                 onAddTask = {},
                 onCompleteTask = {},
+                onDeleteTask = {},
                 onOpenForm = {},
+                onSetStatus = {},
                 onRetry = {},
                 onClose = {},
             )
