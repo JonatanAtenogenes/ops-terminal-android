@@ -15,3 +15,11 @@ internal fun coldLabel(lastCheckIn: LocalDate?, today: LocalDate): String {
         else -> "$days days cold"
     }
 }
+
+internal fun onTimeText(percentage: Int, averageDelayDays: Double?): String {
+    if (averageDelayDays == null) return "on time: $percentage%"
+    // 2.0 reads better as 2
+    val days = averageDelayDays.toString().removeSuffix(".0")
+    val unit = if (days == "1") "day" else "days"
+    return "on time: $percentage%, $days $unit late on average when delayed"
+}

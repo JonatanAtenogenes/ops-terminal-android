@@ -15,6 +15,7 @@ import com.opsterminal.app.domain.ProjectNameTakenException
 import com.opsterminal.app.domain.ProjectOverview
 import com.opsterminal.app.domain.ProjectStatus
 import com.opsterminal.app.domain.ProjectsRepository
+import com.opsterminal.app.domain.Report
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
@@ -67,6 +68,8 @@ class ApiProjectsRepository @Inject constructor(
 
     override suspend fun deleteTask(taskId: String) =
         acceptingAsDone("TASK_NOT_FOUND") { api.deleteTask(taskId) }
+
+    override suspend fun getReport(): Report = api.getReport().toDomain()
 
     // A retry after a lost response finds the change already made, which is the goal
     private suspend fun acceptingAsDone(code: String, request: suspend () -> Unit) {

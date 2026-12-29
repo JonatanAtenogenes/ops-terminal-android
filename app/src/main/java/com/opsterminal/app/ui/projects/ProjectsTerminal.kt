@@ -227,11 +227,18 @@ private fun ProjectItem(
             )
             Text("${project.percentage}%", style = type.body, color = ink)
         }
-        Text(
-            text = listOfNotNull(project.nextStep, coldLabel(project.lastCheckIn, today)).joinToString(", "),
-            style = type.mono,
-            color = ink,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = project.nextStep.orEmpty(),
+                style = type.mono,
+                color = ink,
+                // Only the selected project shows the whole text
+                maxLines = if (isSelected) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(coldLabel(project.lastCheckIn, today), style = type.mono, color = ink)
+        }
     }
 }
 
