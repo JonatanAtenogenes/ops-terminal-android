@@ -87,6 +87,7 @@ fun InactiveProjectsScreen(
                     }
                 }
                 state.failedName?.let { StatusLine("> Could not change \"$it\". Try again.") }
+                if (state.hasRefreshFailed) StatusLine("> Could not refresh. Showing the last data.")
             }
 
             state.hasFailed -> {

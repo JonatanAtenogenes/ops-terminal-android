@@ -321,6 +321,8 @@ private fun commandText(message: ProjectsMessage?, selected: ProjectOverview): S
     message is ProjectsMessage.StatusFailed ->
         "ERROR: could not change \"${message.projectName}\". Try again."
 
+    message == ProjectsMessage.RefreshFailed -> "ERROR: could not refresh. Showing the last data."
+
     else -> "> log \"${selected.name}\""
 }
 

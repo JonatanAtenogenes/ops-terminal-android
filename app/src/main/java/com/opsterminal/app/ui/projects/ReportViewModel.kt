@@ -6,6 +6,7 @@ import com.opsterminal.app.domain.ProjectsRepository
 import com.opsterminal.app.domain.Report
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +17,7 @@ import javax.inject.Inject
 data class ReportState(
     val report: Report? = null, // null = loading, or failed
     val hasFailed: Boolean = false,
+    val isRefreshing: Boolean = false, // only when the user asked for it
     val completingTaskId: String? = null,
     val message: ReportMessage? = null,
 )
@@ -23,6 +25,7 @@ data class ReportState(
 sealed interface ReportMessage {
     data class TaskCompleted(val title: String) : ReportMessage
     data class TaskFailed(val title: String) : ReportMessage
+    data object RefreshFailed : ReportMessage
 }
 
 @HiltViewModel
@@ -34,6 +37,8 @@ class ReportViewModel @Inject constructor(
     private val _state = MutableStateFlow<ReportState?>(null)
     val state: StateFlow<ReportState?> = _state.asStateFlow()
 
+    private var loadJob: Job? = null
+
     /** Opens the screen, or tries again after a failed load. */
     fun open() {
         _state.value = ReportState()
@@ -44,10 +49,18 @@ class ReportViewModel @Inject constructor(
         _state.value = null
     }
 
+    fun pullToRefresh() {
+        if (_state.value?.report == null) return
+        _state.update { it?.copy(isRefreshing = true) }
+        refresh()
+    }
+
     /** Updates the open report in the background: "today" may have changed. */
     fun refresh() {
         val current = _state.value ?: return
-        if (current.report != null && current.completingTaskId == null) load()
+        if (current.report == null) return
+        _state.value = current.copy(message = null)
+        load()
     }
 
     /** [onChanged] lets the list know that the progress and the check-in changed. */
@@ -69,13 +82,18 @@ class ReportViewModel @Inject constructor(
                 }
                 return@launch
             }
-            // The task is done, so it leaves the report without waiting for a reload
-            _state.update {
-                it?.copy(
-                    report = it.report?.withoutTask(taskId),
-                    completingTaskId = null,
-                    message = ReportMessage.TaskCompleted(task.title),
-                )
+            if (_state.value?.report != null) {
+                // A load still running may have started before the task was completed
+                loadJob?.cancel()
+                // The task is done, so it leaves the report without waiting for a reload
+                _state.update {
+                    it?.copy(
+                        report = it.report?.withoutTask(taskId),
+                        isRefreshing = false,
+                        completingTaskId = null,
+                        message = ReportMessage.TaskCompleted(task.title),
+                    )
+                }
             }
             onChanged()
         }
@@ -87,15 +105,22 @@ class ReportViewModel @Inject constructor(
     )
 
     private fun load() {
-        viewModelScope.launch {
+        // Only the newest load counts: an older response must not replace it
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 val report = repository.getReport()
-                _state.update { it?.copy(report = report, hasFailed = false) }
+                _state.update { it?.copy(report = report, hasFailed = false, isRefreshing = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // With data already on screen, a failed refresh is ignored
-                _state.update { it?.copy(hasFailed = it.report == null) }
+                _state.update {
+                    if (it?.report == null) {
+                        it?.copy(hasFailed = true)
+                    } else {
+                        it.copy(isRefreshing = false, message = it.message ?: ReportMessage.RefreshFailed)
+                    }
+                }
             }
         }
     }
