@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.opsterminal.app.domain.ProjectDetail
+import com.opsterminal.app.domain.ProjectStatus
 import com.opsterminal.app.domain.Task
 import com.opsterminal.app.domain.TaskStatus
 import com.opsterminal.app.ui.theme.OpsStyle
@@ -51,15 +52,19 @@ private val DueDate = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 fun ProjectDetailScreen(
     state: ProjectDetailState,
     today: LocalDate,
+    onAddTask: () -> Unit,
     onCompleteTask: (String) -> Unit,
+    onDeleteTask: (String) -> Unit,
     onOpenForm: () -> Unit,
+    onSetStatus: (ProjectStatus) -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
-    var taskToConfirm by remember { mutableStateOf<Task?>(null) }
+    var taskToComplete by remember { mutableStateOf<Task?>(null) }
+    var taskToDelete by remember { mutableStateOf<Task?>(null) }
 
     BackHandler(onBack = onClose)
 
@@ -69,14 +74,26 @@ fun ProjectDetailScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = "< Projects",
-            style = type.body,
-            color = colors.textDim,
-            modifier = Modifier
-                .clickable(onClick = onClose)
-                .padding(vertical = 12.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "< Projects",
+                style = type.body,
+                color = colors.textDim,
+                modifier = Modifier
+                    .clickable(onClick = onClose)
+                    .padding(vertical = 12.dp),
+            )
+            Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                // Waits for a task being changed, since both close or reload this screen
+                val enabled = state.busyTaskId == null
+                TextButton(onClick = { onSetStatus(ProjectStatus.Paused) }, enabled = enabled) {
+                    Text("Pause", style = type.body)
+                }
+                TextButton(onClick = { onSetStatus(ProjectStatus.Archived) }, enabled = enabled) {
+                    Text("Archive", style = type.body)
+                }
+            }
+        }
         Text(state.name, style = type.title, color = colors.text)
 
         val detail = state.detail
@@ -85,8 +102,10 @@ fun ProjectDetailScreen(
                 DetailContent(
                     detail = detail,
                     today = today,
-                    completingTaskId = state.completingTaskId,
-                    onTaskClick = { taskToConfirm = it },
+                    busyTaskId = state.busyTaskId,
+                    onAddTask = onAddTask,
+                    // A finished task can only be deleted
+                    onTaskClick = { if (it.status == TaskStatus.Done) taskToDelete = it else taskToComplete = it },
                     modifier = Modifier.weight(1f),
                 )
                 state.message?.let { StatusLine(messageText(it)) }
@@ -104,15 +123,30 @@ fun ProjectDetailScreen(
         }
     }
 
-    val task = taskToConfirm
-    if (task != null) {
-        ConfirmDialog(
+    taskToComplete?.let { task ->
+        CompleteDialog(
             task = task,
             onConfirm = {
-                taskToConfirm = null
+                taskToComplete = null
                 onCompleteTask(task.id)
             },
-            onDismiss = { taskToConfirm = null },
+            onDelete = {
+                taskToComplete = null
+                taskToDelete = task
+            },
+            onDismiss = { taskToComplete = null },
+        )
+    }
+
+    taskToDelete?.let { task ->
+        DeleteDialog(
+            title = "Delete this task?",
+            text = "${task.title}\n\nIt can't be restored from the app.",
+            onConfirm = {
+                taskToDelete = null
+                onDeleteTask(task.id)
+            },
+            onDismiss = { taskToDelete = null },
         )
     }
 }
@@ -121,7 +155,8 @@ fun ProjectDetailScreen(
 private fun DetailContent(
     detail: ProjectDetail,
     today: LocalDate,
-    completingTaskId: String?,
+    busyTaskId: String?,
+    onAddTask: () -> Unit,
     onTaskClick: (Task) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -135,6 +170,13 @@ private fun DetailContent(
                 modifier = Modifier.padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                val about = listOfNotNull(
+                    detail.description,
+                    detail.dueDate?.let { "due: ${it.format(DueDate)}" },
+                )
+                if (about.isNotEmpty()) {
+                    Text(about.joinToString("\n"), style = type.body, color = colors.textDim)
+                }
                 NextStepCard(detail.nextStep)
                 ProgressRow(detail.percentage)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -148,8 +190,19 @@ private fun DetailContent(
                         style = type.body,
                         color = if (detail.currentStreak == 0) colors.alert else colors.text,
                     )
+                    detail.onTimePercentage?.let {
+                        Text(
+                            text = onTimeText(it, detail.averageDelayDays),
+                            style = type.body,
+                            color = colors.text,
+                        )
+                    }
                 }
             }
+        }
+        // Above the tasks, so a long list never hides it
+        item(key = "add") {
+            AddTaskRow(onAddTask)
         }
         if (detail.tasks.isEmpty()) {
             item(key = "empty") {
@@ -161,8 +214,8 @@ private fun DetailContent(
             TaskRow(
                 task = task,
                 today = today,
-                isCompleting = task.id == completingTaskId,
-                enabled = completingTaskId == null && task.status != TaskStatus.Done,
+                isBusy = task.id == busyTaskId,
+                enabled = busyTaskId == null,
                 onClick = { onTaskClick(task) },
                 modifier = Modifier.animateItem(),
             )
@@ -212,10 +265,23 @@ private fun ProgressRow(percentage: Int) {
 }
 
 @Composable
+private fun AddTaskRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("+ Add task", style = OpsTheme.typography.button, color = OpsTheme.colors.accent)
+    }
+}
+
+@Composable
 private fun TaskRow(
     task: Task,
     today: LocalDate,
-    isCompleting: Boolean,
+    isBusy: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -224,7 +290,7 @@ private fun TaskRow(
     val type = OpsTheme.typography
     val isDone = task.status == TaskStatus.Done
     val mark = when {
-        isCompleting -> "[…]"
+        isBusy -> "[…]"
         isDone -> "[x]"
         task.status == TaskStatus.InProgress -> "[~]"
         else -> "[ ]"
@@ -235,7 +301,11 @@ private fun TaskRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = enabled, onClickLabel = "Complete task", onClick = onClick)
+                .clickable(
+                    enabled = enabled,
+                    onClickLabel = if (isDone) "Delete task" else "Complete or delete task",
+                    onClick = onClick,
+                )
                 .heightIn(min = 52.dp)
                 .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -264,7 +334,12 @@ private fun TaskRow(
 
 // Completing cannot be undone, so one accidental tap must not be enough
 @Composable
-private fun ConfirmDialog(task: Task, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun CompleteDialog(
+    task: Task,
+    onConfirm: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
 
@@ -280,6 +355,8 @@ private fun ConfirmDialog(task: Task, onConfirm: () -> Unit, onDismiss: () -> Un
             TextButton(onClick = onConfirm) { Text("Complete", style = type.body) }
         },
         dismissButton = {
+            // Opens its own confirmation, it does not delete yet
+            TextButton(onClick = onDelete) { Text("Delete", style = type.body, color = colors.alert) }
             TextButton(onClick = onDismiss) { Text("Cancel", style = type.body) }
         },
     )
@@ -309,8 +386,12 @@ private fun StatusLine(text: String) {
 }
 
 private fun messageText(message: DetailMessage): String = when (message) {
+    is DetailMessage.TaskAdded -> "> Added \"${message.title}\"."
     is DetailMessage.TaskCompleted -> "> Completed \"${message.title}\"."
     is DetailMessage.TaskFailed -> "> Could not complete \"${message.title}\". Try again."
+    is DetailMessage.TaskDeleted -> "> Deleted \"${message.title}\"."
+    is DetailMessage.DeleteFailed -> "> Could not delete \"${message.title}\". Try again."
+    DetailMessage.RefreshFailed -> "> Could not refresh. Showing the last data."
 }
 
 private val PreviewDetail = ProjectDetail(
@@ -334,8 +415,11 @@ private fun PreviewScreen(style: OpsStyle, state: ProjectDetailState) {
             ProjectDetailScreen(
                 state = state,
                 today = PreviewToday,
+                onAddTask = {},
                 onCompleteTask = {},
+                onDeleteTask = {},
                 onOpenForm = {},
+                onSetStatus = {},
                 onRetry = {},
                 onClose = {},
             )

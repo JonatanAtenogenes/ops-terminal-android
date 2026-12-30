@@ -5,12 +5,22 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
-// Only the fields the app uses; the rest of the response is ignored
 @Serializable
 data class ProjectDto(
     val id: String,
     val name: String,
+    val status: String = "active",
+    val description: String? = null,
+    @SerialName("due_date") val dueDate: String? = null, // YYYY-MM-DD
     @SerialName("next_step") val nextStep: String? = null,
+)
+
+// Empty fields are left out: the API does not accept null here
+@Serializable
+data class CreateProjectRequest(
+    val name: String,
+    val description: String? = null,
+    @SerialName("due_date") val dueDate: String? = null, // YYYY-MM-DD
 )
 
 @Serializable

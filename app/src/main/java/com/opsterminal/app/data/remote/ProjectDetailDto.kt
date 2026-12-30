@@ -15,6 +15,8 @@ data class ProjectStatusDto(
     val percentage: Int,
     @SerialName("current_streak") val currentStreak: Int,
     @SerialName("longest_streak") val longestStreak: Int,
+    @SerialName("on_time_percentage") val onTimePercentage: Int? = null,
+    @SerialName("average_delay_days") val averageDelayDays: Double? = null,
 )
 
 @Serializable
@@ -34,6 +36,10 @@ fun ProjectStatusDto.toDomain(tasks: List<TaskDto>) = ProjectDetail(
     currentStreak = currentStreak,
     longestStreak = longestStreak,
     tasks = tasks.map { it.toDomain() },
+    description = project.description,
+    dueDate = project.dueDate?.let(LocalDate::parse),
+    onTimePercentage = onTimePercentage,
+    averageDelayDays = averageDelayDays,
 )
 
 private fun TaskDto.toDomain() = Task(

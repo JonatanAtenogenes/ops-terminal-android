@@ -53,7 +53,7 @@ fun ProjectsTerminal(
     onCheckIn: (String) -> Unit,
     onOpen: (String) -> Unit,
     onRetry: () -> Unit,
-    onToggleStyle: () -> Unit,
+    onOpenAppearance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -62,7 +62,7 @@ fun ProjectsTerminal(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Header(today, onToggleStyle)
+        Header(today, onOpenAppearance)
         when (state) {
             ProjectsUiState.Loading -> CommandLine(
                 if (rememberIsLoadingSlow()) "WAKING UP SERVER, UP TO A MINUTE" else "> load projects",
@@ -84,7 +84,7 @@ fun ProjectsTerminal(
 }
 
 @Composable
-private fun Header(today: LocalDate, onToggleStyle: () -> Unit) {
+private fun Header(today: LocalDate, onOpenAppearance: () -> Unit) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
 
@@ -96,7 +96,7 @@ private fun Header(today: LocalDate, onToggleStyle: () -> Unit) {
                 color = colors.text,
                 modifier = Modifier
                     .alignByBaseline()
-                    .clickable(onClickLabel = "Switch style", onClick = onToggleStyle),
+                    .clickable(onClickLabel = "Change appearance", onClick = onOpenAppearance),
             )
             Text(
                 text = today.format(HeaderDate).uppercase(),
@@ -227,11 +227,18 @@ private fun ProjectItem(
             )
             Text("${project.percentage}%", style = type.body, color = ink)
         }
-        Text(
-            text = listOfNotNull(project.nextStep, coldLabel(project.lastCheckIn, today)).joinToString(", "),
-            style = type.mono,
-            color = ink,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = project.nextStep.orEmpty(),
+                style = type.mono,
+                color = ink,
+                // Only the selected project shows the whole text
+                maxLines = if (isSelected) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(coldLabel(project.lastCheckIn, today), style = type.mono, color = ink)
+        }
     }
 }
 
@@ -304,6 +311,18 @@ private fun commandText(message: ProjectsMessage?, selected: ProjectOverview): S
     message is ProjectsMessage.NextStepSaved && message.projectName == selected.name ->
         "Left off at saved for \"${selected.name}\"."
 
+    message is ProjectsMessage.ProjectAdded && message.projectName == selected.name ->
+        "Project \"${selected.name}\" added."
+
+    // The project already left the list, so it cannot be compared with the selected one
+    message is ProjectsMessage.StatusChanged ->
+        "\"${message.projectName}\" ${message.status.name.lowercase()}."
+
+    message is ProjectsMessage.StatusFailed ->
+        "ERROR: could not change \"${message.projectName}\". Try again."
+
+    message == ProjectsMessage.RefreshFailed -> "ERROR: could not refresh. Showing the last data."
+
     else -> "> log \"${selected.name}\""
 }
 
@@ -317,7 +336,7 @@ private fun PreviewScreen(state: ProjectsUiState) {
                 onCheckIn = {},
                 onOpen = {},
                 onRetry = {},
-                onToggleStyle = {},
+                onOpenAppearance = {},
             )
         }
     }

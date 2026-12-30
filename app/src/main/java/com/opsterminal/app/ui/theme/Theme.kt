@@ -2,6 +2,7 @@ package com.opsterminal.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -28,12 +29,10 @@ object OpsTheme {
 @Composable
 fun OpsTerminalTheme(
     style: OpsStyle = OpsStyle.Clean,
+    palette: OpsPalette = OpsPalette.Mojave,
     content: @Composable () -> Unit,
 ) {
-    val colors = when (style) {
-        OpsStyle.Clean -> MojaveClean
-        OpsStyle.Terminal -> MojaveTerminal
-    }
+    val colors = palette.colors(style)
     val typography = when (style) {
         OpsStyle.Clean -> CleanTypography
         OpsStyle.Terminal -> TerminalTypography
@@ -42,6 +41,8 @@ fun OpsTerminalTheme(
         OpsStyle.Clean -> CleanShapes
         OpsStyle.Terminal -> TerminalShapes
     }
+    // Decides the colors that are not set below
+    val baseScheme = if (palette.isLight) lightColorScheme() else darkColorScheme()
 
     CompositionLocalProvider(
         LocalOpsColors provides colors,
@@ -50,7 +51,7 @@ fun OpsTerminalTheme(
     ) {
         // Material components read their colors from here
         MaterialTheme(
-            colorScheme = darkColorScheme(
+            colorScheme = baseScheme.copy(
                 primary = colors.accent,
                 onPrimary = colors.onAccent,
                 background = colors.background,
@@ -61,6 +62,10 @@ fun OpsTerminalTheme(
                 onSurfaceVariant = colors.textDim,
                 outline = colors.line,
                 error = colors.alert,
+                // Dialogs and selected chips
+                surfaceContainerHigh = colors.panel,
+                secondaryContainer = colors.accent,
+                onSecondaryContainer = colors.onAccent,
             ),
             content = content,
         )
