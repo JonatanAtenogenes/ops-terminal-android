@@ -6,46 +6,73 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.opsterminal.app.ui.appearance.AppearanceScreen
+import com.opsterminal.app.ui.appearance.AppearanceViewModel
 import com.opsterminal.app.ui.projects.ProjectsRoute
-import com.opsterminal.app.ui.theme.OpsStyle
 import com.opsterminal.app.ui.theme.OpsTerminalTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    private val appearanceViewModel: AppearanceViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The app is always dark, so system bar icons must always be light
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        setSystemBars(isLight = appearanceViewModel.appearance.value.palette.isLight)
         setContent {
-            // Survives rotation, not an app restart; saved for real when settings exist
-            var style by rememberSaveable { mutableStateOf(OpsStyle.Clean) }
+            val appearance by appearanceViewModel.appearance.collectAsStateWithLifecycle()
+            var isAppearanceOpen by rememberSaveable { mutableStateOf(false) }
 
-            OpsTerminalTheme(style) {
+            LaunchedEffect(appearance.palette.isLight) {
+                setSystemBars(appearance.palette.isLight)
+            }
+
+            OpsTerminalTheme(appearance.style, appearance.palette) {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ProjectsRoute(
-                        style = style,
-                        onToggleStyle = {
-                            style = if (style == OpsStyle.Clean) OpsStyle.Terminal else OpsStyle.Clean
-                        },
-                        modifier = Modifier
-                            .padding(innerPadding)
-                            .consumeWindowInsets(innerPadding),
-                    )
+                    val screenModifier = Modifier
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
+
+                    if (isAppearanceOpen) {
+                        AppearanceScreen(
+                            appearance = appearance,
+                            onPaletteChange = appearanceViewModel::setPalette,
+                            onStyleChange = appearanceViewModel::setStyle,
+                            onClose = { isAppearanceOpen = false },
+                            modifier = screenModifier,
+                        )
+                    } else {
+                        ProjectsRoute(
+                            style = appearance.style,
+                            onOpenAppearance = { isAppearanceOpen = true },
+                            modifier = screenModifier,
+                        )
+                    }
                 }
             }
         }
+    }
+
+    // The icons follow the theme of the app, not the one of the phone
+    private fun setSystemBars(isLight: Boolean) {
+        val barStyle = if (isLight) {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
     }
 }

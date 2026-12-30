@@ -27,7 +27,7 @@ import java.time.LocalDate
 @Composable
 fun ProjectsRoute(
     style: OpsStyle,
-    onToggleStyle: () -> Unit,
+    onOpenAppearance: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProjectsViewModel = hiltViewModel(),
     detailViewModel: ProjectDetailViewModel = hiltViewModel(),
@@ -181,7 +181,7 @@ fun ProjectsRoute(
                         onCheckIn = viewModel::checkIn,
                         onOpen = onOpen,
                         onRetry = viewModel::load,
-                        onToggleStyle = onToggleStyle,
+                        onOpenAppearance = onOpenAppearance,
                     )
 
                     OpsStyle.Terminal -> ProjectsTerminal(
@@ -190,7 +190,7 @@ fun ProjectsRoute(
                         onCheckIn = viewModel::checkIn,
                         onOpen = onOpen,
                         onRetry = viewModel::load,
-                        onToggleStyle = onToggleStyle,
+                        onOpenAppearance = onOpenAppearance,
                     )
                 }
             }
