@@ -54,7 +54,7 @@ fun ProjectsClean(
     onCheckIn: (String) -> Unit,
     onOpen: (String) -> Unit,
     onRetry: () -> Unit,
-    onToggleStyle: () -> Unit,
+    onOpenAppearance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -63,7 +63,7 @@ fun ProjectsClean(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Header(today, onToggleStyle)
+        Header(today, onOpenAppearance)
         when (state) {
             ProjectsUiState.Loading -> StatusLine(
                 if (rememberIsLoadingSlow()) "> Waking up the server, up to a minute..." else "> Loading projects...",
@@ -85,7 +85,7 @@ fun ProjectsClean(
 }
 
 @Composable
-private fun Header(today: LocalDate, onToggleStyle: () -> Unit) {
+private fun Header(today: LocalDate, onOpenAppearance: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -95,7 +95,7 @@ private fun Header(today: LocalDate, onToggleStyle: () -> Unit) {
             text = "> ops_terminal",
             style = OpsTheme.typography.title,
             color = OpsTheme.colors.text,
-            modifier = Modifier.clickable(onClickLabel = "Switch style", onClick = onToggleStyle),
+            modifier = Modifier.clickable(onClickLabel = "Change appearance", onClick = onOpenAppearance),
         )
         Text(today.format(HeaderDate), style = OpsTheme.typography.body, color = OpsTheme.colors.textDim)
     }
@@ -386,7 +386,7 @@ private fun PreviewScreen(state: ProjectsUiState) {
                 onCheckIn = {},
                 onOpen = {},
                 onRetry = {},
-                onToggleStyle = {},
+                onOpenAppearance = {},
             )
         }
     }

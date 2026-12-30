@@ -53,7 +53,7 @@ fun ProjectsTerminal(
     onCheckIn: (String) -> Unit,
     onOpen: (String) -> Unit,
     onRetry: () -> Unit,
-    onToggleStyle: () -> Unit,
+    onOpenAppearance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -62,7 +62,7 @@ fun ProjectsTerminal(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Header(today, onToggleStyle)
+        Header(today, onOpenAppearance)
         when (state) {
             ProjectsUiState.Loading -> CommandLine(
                 if (rememberIsLoadingSlow()) "WAKING UP SERVER, UP TO A MINUTE" else "> load projects",
@@ -84,7 +84,7 @@ fun ProjectsTerminal(
 }
 
 @Composable
-private fun Header(today: LocalDate, onToggleStyle: () -> Unit) {
+private fun Header(today: LocalDate, onOpenAppearance: () -> Unit) {
     val colors = OpsTheme.colors
     val type = OpsTheme.typography
 
@@ -96,7 +96,7 @@ private fun Header(today: LocalDate, onToggleStyle: () -> Unit) {
                 color = colors.text,
                 modifier = Modifier
                     .alignByBaseline()
-                    .clickable(onClickLabel = "Switch style", onClick = onToggleStyle),
+                    .clickable(onClickLabel = "Change appearance", onClick = onOpenAppearance),
             )
             Text(
                 text = today.format(HeaderDate).uppercase(),
@@ -336,7 +336,7 @@ private fun PreviewScreen(state: ProjectsUiState) {
                 onCheckIn = {},
                 onOpen = {},
                 onRetry = {},
-                onToggleStyle = {},
+                onOpenAppearance = {},
             )
         }
     }
