@@ -26,8 +26,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Increase on every release: Android refuses to install a lower one over it
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
